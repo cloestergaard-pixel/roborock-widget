@@ -1,0 +1,276 @@
+package dk.roborockwidget
+
+import android.content.SharedPreferences
+import android.util.Base64
+import org.eclipse.paho.client.mqttv3.MqttCallback
+import org.eclipse.paho.client.mqttv3.MqttClient
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions
+import org.eclipse.paho.client.mqttv3.MqttMessage
+import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.zip.CRC32
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import kotlin.random.Random
+
+/** Uofficiel Roborock-sky-klient (samme protokol som Roborock-appen). */
+object Rr {
+    private val BASES = listOf(
+        "https://usiot.roborock.com", "https://euiot.roborock.com",
+        "https://cniot.roborock.com", "https://ruiot.roborock.com"
+    )
+    private const val SALT = "TXdfu\$jyZ#TZHsg4"
+    private const val CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+    private fun md5(b: ByteArray): ByteArray = MessageDigest.getInstance("MD5").digest(b)
+    private fun md5hex(s: String): String = md5(s.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+    private fun rnd(n: Int): String = (1..n).map { CHARS[Random.nextInt(CHARS.length)] }.joinToString("")
+    private fun b64(b: ByteArray): String = Base64.encodeToString(b, Base64.NO_WRAP)
+    private fun clientId(email: String, dev: String) = b64(md5((email + dev).toByteArray()))
+
+    private fun http(
+        method: String, url: String,
+        headers: Map<String, String> = emptyMap(),
+        form: Map<String, String>? = null
+    ): JSONObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 10000
+        c.readTimeout = 15000
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        if (method == "POST") {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            val body = form?.entries?.joinToString("&") { enc(it.key) + "=" + enc(it.value) } ?: ""
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else (c.errorStream ?: c.inputStream)
+        val text = stream.bufferedReader().use { it.readText() }
+        c.disconnect()
+        return try { JSONObject(text) } catch (e: Exception) { throw Exception("Uventet svar fra Roborock ($code)") }
+    }
+
+    private class Info(val base: String, val country: String, val cc: String)
+
+    private fun discover(from: String, email: String): Info? {
+        val r = http("POST", "$from/api/v1/getUrlByEmail?email=${enc(email)}&needtwostepauth=false")
+        val code = r.optInt("code")
+        if (code == 2003) throw Exception("E-mailadressen ser forkert ud")
+        if (code != 200) return null
+        val d = r.optJSONObject("data") ?: return null
+        val country = d.optString("country", "")
+        val cc = d.optString("countrycode", "")
+        if (country.isEmpty() && cc.isEmpty()) return null
+        return Info(d.optString("url"), country, cc)
+    }
+
+    private fun deviceId(p: SharedPreferences): String {
+        var d = p.getString("dev", null)
+        if (d == null) { d = rnd(22); p.edit().putString("dev", d).apply() }
+        return d
+    }
+
+    /** Trin 1: send engangskode til e-mail. */
+    fun sendCode(p: SharedPreferences, email: String) {
+        val dev = deviceId(p)
+        var lastMsg = "Kunne ikke finde din Roborock-konto"
+        for (b in BASES) {
+            val info = try { discover(b, email) } catch (e: Exception) { if (e.message?.startsWith("E-mail") == true) throw e else null } ?: continue
+            val r = http(
+                "POST", "${info.base}/api/v4/email/code/send",
+                mapOf("header_clientid" to clientId(email, dev), "header_clientlang" to "en"),
+                mapOf("email" to email, "type" to "login", "platform" to "")
+            )
+            val code = r.optInt("code")
+            if (code == 200) {
+                p.edit().putString("email", email).putString("base", info.base)
+                    .putString("country", info.country).putString("cc", info.cc).apply()
+                return
+            }
+            if (code == 3030) continue
+            lastMsg = when (code) {
+                2008 -> "Kontoen findes ikke. Tjek e-mailadressen"
+                9002 -> "For mange koder bestilt. Prøv igen senere"
+                else -> "Fejl ${r.optString("msg")} ($code)"
+            }
+            throw Exception(lastMsg)
+        }
+        throw Exception(lastMsg)
+    }
+
+    /** Trin 2: log ind med koden, find støvsuger og gem alt. Returnerer støvsugerens navn. */
+    fun login(p: SharedPreferences, code: String): String {
+        val email = p.getString("email", "") ?: ""
+        val base = p.getString("base", "") ?: ""
+        val country = p.getString("country", "") ?: ""
+        val cc = p.getString("cc", "") ?: ""
+        val dev = deviceId(p)
+        if (email.isEmpty() || base.isEmpty()) throw Exception("Tryk først SEND KODE")
+        val cid = mapOf("header_clientid" to clientId(email, dev))
+
+        val ks = rnd(16)
+        val ksr = http("POST", "$base/api/v3/key/sign?s=${enc(ks)}", cid)
+        val k = ksr.optJSONObject("data")?.optString("k").orEmpty()
+        if (k.isEmpty()) throw Exception("Login-trin 1 fejlede (${ksr.optInt("code")})")
+
+        var major = 14; var minor = 0
+        try {
+            val a = http("GET", "$base/api/v3/app/agreement/latest?country=${enc(country)}", mapOf("header_clientlang" to "en"))
+            if (a.optInt("code") == 200) {
+                val d = a.optJSONObject("data")
+                if (d != null && d.has("majorVersion") && d.has("minorVersion")) {
+                    major = d.getInt("majorVersion"); minor = d.getInt("minorVersion")
+                }
+            }
+        } catch (_: Exception) {}
+
+        val lr = http(
+            "POST", "$base/api/v4/auth/email/login/code",
+            cid + mapOf(
+                "x-mercy-ks" to ks, "x-mercy-k" to k, "header_clientlang" to "en",
+                "header_appversion" to "4.54.02", "header_phonesystem" to "iOS",
+                "header_phonemodel" to "iPhone16,1"
+            ),
+            mapOf(
+                "country" to country, "countryCode" to cc, "email" to email, "code" to code,
+                "majorVersion" to major.toString(), "minorVersion" to minor.toString()
+            )
+        )
+        val rc = lr.optInt("code")
+        if (rc != 200) throw Exception(
+            when (rc) {
+                2018 -> "Forkert kode"
+                3009 -> "Åbn Roborock-appen og accepter vilkårene først"
+                3006 -> "Vilkårene skal accepteres igen i Roborock-appen"
+                3039 -> "Kontoen findes ikke i den valgte region"
+                else -> "Login fejlede: ${lr.optString("msg")} ($rc)"
+            }
+        )
+        val data = lr.getJSONObject("data")
+        val token = data.getString("token")
+        val rriot = data.getJSONObject("rriot")
+        val ref = rriot.getJSONObject("r")
+        val u = rriot.getString("u"); val s = rriot.getString("s")
+        val h = rriot.getString("h"); val kk = rriot.getString("k")
+        val api = ref.getString("a").trimEnd('/'); val mqtt = ref.getString("m")
+
+        val hd = http("GET", "$base/api/v1/getHomeDetail", mapOf("Authorization" to token))
+        if (hd.optInt("code") != 200) throw Exception("Kunne ikke hente hjem (${hd.optInt("code")})")
+        val homeId = hd.getJSONObject("data").get("rrHomeId").toString()
+
+        var result: JSONObject? = null
+        for (prefix in listOf("/v3", "/v2", "")) {
+            val path = "$prefix/user/homes/$homeId"
+            try {
+                val r = http("GET", api + path, mapOf("Authorization" to hawk(u, s, h, path)))
+                if (r.optBoolean("success")) { result = r.optJSONObject("result"); break }
+            } catch (_: Exception) {}
+        }
+        if (result == null) throw Exception("Kunne ikke hente dine enheder")
+        val all = ArrayList<JSONObject>()
+        for (key in listOf("devices", "receivedDevices")) {
+            val arr = result.optJSONArray(key) ?: JSONArray()
+            for (i in 0 until arr.length()) all.add(arr.getJSONObject(i))
+        }
+        if (all.isEmpty()) throw Exception("Ingen støvsuger fundet på kontoen")
+        val dev0 = all[0]
+        val name = dev0.optString("name", "Roborock")
+        p.edit().putString("u", u).putString("s", s).putString("h", h).putString("k", kk)
+            .putString("mqtt", mqtt).putString("duid", dev0.getString("duid"))
+            .putString("localkey", dev0.getString("localKey")).putString("devname", name).apply()
+        return if (all.size > 1) "$name (første af ${all.size})" else name
+    }
+
+    private fun hawk(u: String, s: String, h: String, path: String): String {
+        val ts = System.currentTimeMillis() / 1000
+        val nonce = rnd(8)
+        val pre = listOf(u, s, nonce, ts.toString(), md5hex(path), "", "").joinToString(":")
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(h.toByteArray(), "HmacSHA256"))
+        return "Hawk id=\"$u\",s=\"$s\",ts=\"$ts\",nonce=\"$nonce\",mac=\"${b64(mac.doFinal(pre.toByteArray()))}\""
+    }
+
+    private fun encodeTs(ts: Long): String {
+        val hx = ts.toString(16).padStart(8, '0')
+        return listOf(5, 6, 3, 7, 1, 2, 0, 4).map { hx[it] }.joinToString("")
+    }
+
+    private fun buildMessage(method: String, localKey: String): ByteArray {
+        val ts = System.currentTimeMillis() / 1000
+        val seq = Random.nextInt(100000, 1000000)
+        val r = Random.nextInt(10000, 100000)
+        val inner = JSONObject().put("id", Random.nextInt(10000, 32768))
+            .put("method", method).put("params", JSONArray())
+        val payload = JSONObject().put("dps", JSONObject().put("101", inner.toString()))
+            .put("t", ts).toString().toByteArray()
+        val key = md5((encodeTs(ts) + localKey + SALT).toByteArray())
+        val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        val ct = cipher.doFinal(payload)
+        val bb = ByteBuffer.allocate(3 + 4 + 4 + 4 + 2 + 2 + ct.size + 4)
+        bb.put("1.0".toByteArray())
+        bb.putInt(seq); bb.putInt(r); bb.putInt(ts.toInt())
+        bb.putShort(101); bb.putShort(ct.size.toShort())
+        bb.put(ct)
+        val crc = CRC32()
+        crc.update(bb.array(), 0, bb.position())
+        bb.putInt(crc.value.toInt())
+        return bb.array()
+    }
+
+    /** Send en kommando (fx app_start) til støvsugeren via Roborocks sky. */
+    fun command(p: SharedPreferences, method: String): String {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val k = p.getString("k", "") ?: ""
+        val mqtt = p.getString("mqtt", "") ?: ""
+        val duid = p.getString("duid", "") ?: ""
+        val local = p.getString("localkey", "") ?: ""
+        if (u.isEmpty() || duid.isEmpty()) return "Åbn appen og log ind først"
+        val uri = URI(mqtt)
+        val server = (if (uri.scheme == "ssl" || uri.scheme == "mqtts") "ssl" else "tcp") + "://" + uri.host + ":" + uri.port
+        val user = md5hex("$u:$k").substring(2, 10)
+        val pass = md5hex("$s:$k").substring(16)
+        val inTopic = "rr/m/i/$u/$user/$duid"
+        val outTopic = "rr/m/o/$u/$user/$duid"
+
+        val client = MqttClient(server, rnd(16), MemoryPersistence())
+        val got = CountDownLatch(1)
+        try {
+            val o = MqttConnectOptions()
+            o.userName = user
+            o.password = pass.toCharArray()
+            o.isCleanSession = true
+            o.connectionTimeout = 10
+            o.keepAliveInterval = 30
+            o.mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
+            client.setCallback(object : MqttCallback {
+                override fun connectionLost(cause: Throwable?) {}
+                override fun messageArrived(topic: String?, message: MqttMessage?) { got.countDown() }
+                override fun deliveryComplete(token: IMqttDeliveryToken?) {}
+            })
+            client.connect(o)
+            client.subscribe(outTopic, 1)
+            val m = MqttMessage(buildMessage(method, local))
+            m.qos = 1
+            client.publish(inTopic, m)
+            return if (got.await(6, TimeUnit.SECONDS)) "OK" else "Sendt (intet svar endnu)"
+        } finally {
+            try { client.disconnect() } catch (_: Exception) {}
+            try { client.close() } catch (_: Exception) {}
+        }
+    }
+}

@@ -12,6 +12,7 @@
         android:orientation="horizontal">
         <Button
             android:id="@+id/btn_start"
+            android:contentDescription="Start støvsuger"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -19,10 +20,11 @@
             android:background="@drawable/btn"
             android:text="START"
             android:textColor="#000000"
-            android:textSize="24sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
         <Button
             android:id="@+id/btn_pause"
+            android:contentDescription="Pause støvsuger"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -30,7 +32,7 @@
             android:background="@drawable/btn"
             android:text="PAUSE"
             android:textColor="#000000"
-            android:textSize="24sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout
@@ -40,6 +42,7 @@
         android:orientation="horizontal">
         <Button
             android:id="@+id/btn_home"
+            android:contentDescription="Send støvsuger hjem"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -47,10 +50,11 @@
             android:background="@drawable/btn"
             android:text="HJEM"
             android:textColor="#000000"
-            android:textSize="24sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
         <Button
             android:id="@+id/btn_find"
+            android:contentDescription="Find støvsuger"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -58,7 +62,7 @@
             android:background="@drawable/btn"
             android:text="FIND"
             android:textColor="#000000"
-            android:textSize="24sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

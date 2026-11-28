@@ -16,39 +16,56 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
             setPadding(40, 80, 40, 40)
         }
+        fun title(t: String) = TextView(this).apply { text = t; textSize = 32f; setTextColor(Color.YELLOW) }
         fun label(t: String) = TextView(this).apply {
-            text = t; textSize = 20f; setTextColor(Color.YELLOW); setPadding(0, 30, 0, 6)
+            text = t; textSize = 26f; setTextColor(Color.YELLOW); setPadding(0, 40, 0, 8)
         }
-        fun field(key: String, hint: String) = EditText(this).apply {
-            setText(p.getString(key, "")); this.hint = hint
-            textSize = 20f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
+        fun field(hint: String, type: Int) = EditText(this).apply {
+            this.hint = hint; textSize = 28f; setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            inputType = type; setSingleLine(true)
         }
-        val url = field("url", "http://192.168.1.10:8123")
-        val token = field("token", "Long-lived access token")
-        val entity = field("entity", "vacuum.roborock")
-        root.addView(TextView(this).apply {
-            text = "Roborock indstillinger"; textSize = 28f; setTextColor(Color.YELLOW)
-        })
-        root.addView(label("Home Assistant adresse")); root.addView(url)
-        root.addView(label("Token")); root.addView(token)
-        root.addView(label("Støvsuger (entity id)")); root.addView(entity)
-        root.addView(Button(this).apply {
-            text = "GEM"; textSize = 26f; setTextColor(Color.BLACK)
-            setBackgroundColor(Color.YELLOW)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 180).apply { topMargin = 60 }
-            setOnClickListener {
-                p.edit().putString("url", url.text.toString())
-                    .putString("token", token.text.toString())
-                    .putString("entity", entity.text.toString()).apply()
-                Toast.makeText(this@MainActivity, "Gemt", Toast.LENGTH_SHORT).show()
-            }
-        })
-        root.addView(TextView(this).apply {
-            text = "Tilføj derefter widgetten fra hjemmeskærmen (hold nede på tom plads → Widgets → Roborock)."
-            textSize = 18f; setTextColor(Color.WHITE); setPadding(0, 50, 0, 0)
-        })
+        fun bigButton(t: String) = Button(this).apply {
+            text = t; textSize = 30f; setTextColor(Color.BLACK); setBackgroundColor(Color.YELLOW)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 200).apply { topMargin = 30 }
+        }
+        val status = TextView(this).apply {
+            textSize = 28f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 0)
+            val n = p.getString("devname", null)
+            text = if (n != null) "Klar: $n\nTilføj widgetten fra hjemmeskærmen." else "Ikke logget ind endnu."
+        }
+        fun say(t: String) = runOnUiThread { status.text = t }
+
+        val email = field("Din Roborock e-mail", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        email.setText(p.getString("email", ""))
+        val code = field("Kode fra e-mail", InputType.TYPE_CLASS_NUMBER)
+        val send = bigButton("1. SEND KODE")
+        val login = bigButton("2. LOG IND")
+
+        send.setOnClickListener {
+            val e = email.text.toString().trim()
+            if (e.isEmpty()) { say("Skriv din e-mail først."); return@setOnClickListener }
+            say("Sender kode...")
+            Thread {
+                try { Rr.sendCode(p, e); say("Kode sendt. Tjek din e-mail og skriv koden ovenfor.") }
+                catch (ex: Exception) { say("Fejl: " + (ex.message ?: "ukendt")) }
+            }.start()
+        }
+        login.setOnClickListener {
+            val c = code.text.toString().trim()
+            if (c.isEmpty()) { say("Skriv koden fra e-mailen først."); return@setOnClickListener }
+            say("Logger ind...")
+            Thread {
+                try { val n = Rr.login(p, c); say("Klar: $n\nTilføj widgetten fra hjemmeskærmen.") }
+                catch (ex: Exception) { say("Fejl: " + (ex.message ?: "ukendt")) }
+            }.start()
+        }
+
+        root.addView(title("Roborock"))
+        root.addView(label("E-mail")); root.addView(email)
+        root.addView(send)
+        root.addView(label("Kode")); root.addView(code)
+        root.addView(login)
+        root.addView(status)
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
     }
 }
