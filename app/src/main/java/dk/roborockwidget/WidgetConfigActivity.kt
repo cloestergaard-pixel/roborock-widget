@@ -112,15 +112,16 @@ class WidgetConfigActivity : Activity() {
         for (i in 0 until count) {
             root.addView(label("Knap ${i + 1}"))
             root.addView(choice(slots[i].label) {
-                val names = mutableListOf("START", "PAUSE", "HJEM", "FIND")
+                val names = mutableListOf("START", "PAUSE", "STOP", "HJEM", "FIND")
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 pick("Knap ${i + 1}", names) { w ->
                     slots[i] = when (w) {
                         0 -> Cfg.Slot("START", "cmd", "app_start")
                         1 -> Cfg.Slot("PAUSE", "cmd", "app_pause")
-                        2 -> Cfg.Slot("HJEM", "cmd", "app_charge")
-                        3 -> Cfg.Slot("FIND", "cmd", "find_me")
-                        else -> scenes[w - 4].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
+                        2 -> Cfg.Slot("STOP", "cmd", "app_stop")
+                        3 -> Cfg.Slot("HJEM", "cmd", "app_charge")
+                        4 -> Cfg.Slot("FIND", "cmd", "find_me")
+                        else -> scenes[w - 5].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     }
                     build()
                 }
