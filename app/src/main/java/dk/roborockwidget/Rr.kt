@@ -186,12 +186,61 @@ object Rr {
             for (i in 0 until arr.length()) all.add(arr.getJSONObject(i))
         }
         if (all.isEmpty()) throw Exception("Ingen støvsuger fundet på kontoen")
-        val dev0 = all[0]
-        val name = dev0.optString("name", "Roborock")
+        val arr = JSONArray()
+        val names = ArrayList<String>()
+        for (d in all) {
+            arr.put(JSONObject().put("duid", d.getString("duid")).put("name", d.optString("name", "Roborock"))
+                .put("localKey", d.getString("localKey")))
+            names.add(d.optString("name", "Roborock"))
+        }
         p.edit().putString("u", u).putString("s", s).putString("h", h).putString("k", kk)
-            .putString("mqtt", mqtt).putString("duid", dev0.getString("duid"))
-            .putString("localkey", dev0.getString("localKey")).putString("devname", name).apply()
-        return if (all.size > 1) "$name (første af ${all.size})" else name
+            .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).apply()
+        return names.joinToString(", ")
+    }
+
+    class Dev(val duid: String, val name: String, val localKey: String)
+
+    fun devices(p: SharedPreferences): List<Dev> {
+        val out = ArrayList<Dev>()
+        try {
+            val arr = JSONArray(p.getString("devices", "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(Dev(o.getString("duid"), o.optString("name", "Roborock"), o.getString("localKey")))
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    /** Hent rutiner (scener) fra Roborock-appen for en støvsuger. */
+    fun scenes(p: SharedPreferences, duid: String): List<Pair<Long, String>> {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val h = p.getString("h", "") ?: ""
+        val api = p.getString("api", "") ?: ""
+        if (api.isEmpty()) throw Exception("Log ind igen i hovedappen")
+        val path = "/user/scene/device/$duid"
+        val r = http("GET", api + path, mapOf("Authorization" to hawk(u, s, h, path)))
+        if (!r.optBoolean("success")) throw Exception("Kunne ikke hente rutiner")
+        val arr = r.optJSONArray("result") ?: JSONArray()
+        val out = ArrayList<Pair<Long, String>>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(Pair(o.optLong("id"), o.optString("name", "Rutine")))
+        }
+        return out
+    }
+
+    /** Kør en rutine fra Roborock-appen. */
+    fun runScene(p: SharedPreferences, id: Long): String {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val h = p.getString("h", "") ?: ""
+        val api = p.getString("api", "") ?: ""
+        if (api.isEmpty()) return "Åbn appen og log ind igen"
+        val path = "/user/scene/$id/execute"
+        val r = http("POST", api + path, mapOf("Authorization" to hawk(u, s, h, path)))
+        return if (r.optBoolean("success")) "OK" else "Fejl: " + r.optString("msg", "ukendt")
     }
 
     private fun hawk(u: String, s: String, h: String, path: String): String {
@@ -232,14 +281,13 @@ object Rr {
     }
 
     /** Send en kommando (fx app_start) til støvsugeren via Roborocks sky. */
-    fun command(p: SharedPreferences, method: String): String {
+    fun command(p: SharedPreferences, duid: String, method: String): String {
         val u = p.getString("u", "") ?: ""
         val s = p.getString("s", "") ?: ""
         val k = p.getString("k", "") ?: ""
         val mqtt = p.getString("mqtt", "") ?: ""
-        val duid = p.getString("duid", "") ?: ""
-        val local = p.getString("localkey", "") ?: ""
-        if (u.isEmpty() || duid.isEmpty()) return "Åbn appen og log ind først"
+        val local = devices(p).firstOrNull { it.duid == duid }?.localKey ?: ""
+        if (u.isEmpty() || duid.isEmpty() || local.isEmpty()) return "Åbn appen og log ind igen"
         val uri = URI(mqtt)
         val server = (if (uri.scheme == "ssl" || uri.scheme == "mqtts") "ssl" else "tcp") + "://" + uri.host + ":" + uri.port
         val user = md5hex("$u:$k").substring(2, 10)
@@ -267,7 +315,7 @@ object Rr {
             val m = MqttMessage(buildMessage(method, local))
             m.qos = 1
             client.publish(inTopic, m)
-            return if (got.await(6, TimeUnit.SECONDS)) "OK" else "Sendt (intet svar endnu)"
+            return if (got.await(4, TimeUnit.SECONDS)) "OK" else "Sendt (intet svar endnu)"
         } finally {
             try { client.disconnect() } catch (_: Exception) {}
             try { client.close() } catch (_: Exception) {}

@@ -28,10 +28,15 @@ class MainActivity : Activity() {
             text = t; textSize = 30f; setTextColor(Color.BLACK); setBackgroundColor(Color.YELLOW)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 200).apply { topMargin = 30 }
         }
+        fun readyText(): String {
+            val d = Rr.devices(p)
+            return if (d.isEmpty()) "Ikke logget ind endnu."
+            else "Klar. Støvsugere: " + d.joinToString(", ") { it.name } +
+                "\n\nTilføj widget: hold fingeren på hjemmeskærmen, vælg Widgets og derefter Roborock. " +
+                "Hver widget får sine egne indstillinger."
+        }
         val status = TextView(this).apply {
-            textSize = 28f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 0)
-            val n = p.getString("devname", null)
-            text = if (n != null) "Klar: $n\nTilføj widgetten fra hjemmeskærmen." else "Ikke logget ind endnu."
+            textSize = 26f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 0); text = readyText()
         }
         fun say(t: String) = runOnUiThread { status.text = t }
 
@@ -40,6 +45,10 @@ class MainActivity : Activity() {
         val code = field("Kode fra e-mail", InputType.TYPE_CLASS_NUMBER)
         val send = bigButton("1. SEND KODE")
         val login = bigButton("2. LOG IND")
+        val fb = bigButton("")
+        fun fbText() { fb.text = "LYD OG VIBRATION: " + if (p.getBoolean("fb", true)) "TIL" else "FRA" }
+        fbText()
+        fb.setOnClickListener { p.edit().putBoolean("fb", !p.getBoolean("fb", true)).apply(); fbText() }
 
         send.setOnClickListener {
             val e = email.text.toString().trim()
@@ -55,7 +64,7 @@ class MainActivity : Activity() {
             if (c.isEmpty()) { say("Skriv koden fra e-mailen først."); return@setOnClickListener }
             say("Logger ind...")
             Thread {
-                try { val n = Rr.login(p, c); say("Klar: $n\nTilføj widgetten fra hjemmeskærmen.") }
+                try { Rr.login(p, c); say(readyText()) }
                 catch (ex: Exception) { say("Fejl: " + (ex.message ?: "ukendt")) }
             }.start()
         }
@@ -65,6 +74,7 @@ class MainActivity : Activity() {
         root.addView(send)
         root.addView(label("Kode")); root.addView(code)
         root.addView(login)
+        root.addView(fb)
         root.addView(status)
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
     }
