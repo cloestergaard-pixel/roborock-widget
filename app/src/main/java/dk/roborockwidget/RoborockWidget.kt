@@ -75,6 +75,10 @@ class RoborockWidget : AppWidgetProvider() {
         const val ACTION = "dk.roborockwidget.CMD"
         private val BTN = intArrayOf(R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, R.id.btn5)
         private val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2)
+        private val COLOR_RES = intArrayOf(
+            R.drawable.btn, R.drawable.btn_cyan, R.drawable.btn_green, R.drawable.btn_orange,
+            R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple
+        )
 
         fun defaultConfig(p: android.content.SharedPreferences): Cfg.W =
             Cfg.W(Rr.devices(p).firstOrNull()?.duid ?: "", Cfg.defaults().take(4))
@@ -89,6 +93,7 @@ class RoborockWidget : AppWidgetProvider() {
                 if (i < n) {
                     v.setViewVisibility(BTN[i], View.VISIBLE)
                     v.setTextViewText(BTN[i], w.slots[i].label)
+                    v.setInt(BTN[i], "setBackgroundResource", COLOR_RES[w.slots[i].color.coerceIn(0, COLOR_RES.size - 1)])
                     v.setContentDescription(BTN[i], w.slots[i].label)
                     val intent = Intent(ctx, RoborockWidget::class.java).setAction(ACTION)
                         .setData(Uri.parse("rr://widget/$id/$i")).putExtra("id", id).putExtra("idx", i)

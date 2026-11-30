@@ -66,12 +66,13 @@ class WidgetConfigActivity : Activity() {
         }.start()
     }
 
-    private fun pick(title: String, items: List<String>, onPick: (Int) -> Unit) {
+    private fun pick(title: String, items: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
         val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
             override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
                 val v = super.getView(pos, cv, parent) as TextView
                 v.textSize = 26f
                 v.setPadding(30, 30, 30, 30)
+                if (colors != null) { v.setBackgroundColor(colors[pos]); v.setTextColor(Color.BLACK) }
                 return v
             }
         }
@@ -115,7 +116,8 @@ class WidgetConfigActivity : Activity() {
                 val names = mutableListOf("START", "PAUSE", "STOP", "HJEM", "FIND")
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 pick("Knap ${i + 1}", names) { w ->
-                    slots[i] = when (w) {
+                    val keep = slots[i].color
+                    val picked = when (w) {
                         0 -> Cfg.Slot("START", "cmd", "app_start")
                         1 -> Cfg.Slot("PAUSE", "cmd", "app_pause")
                         2 -> Cfg.Slot("STOP", "cmd", "app_stop")
@@ -123,9 +125,16 @@ class WidgetConfigActivity : Activity() {
                         4 -> Cfg.Slot("FIND", "cmd", "find_me")
                         else -> scenes[w - 5].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     }
+                    slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
                     build()
                 }
             })
+            root.addView(choice("Farve: " + Cfg.COLOR_NAMES[slots[i].color]) {
+                pick("Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
+                    slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c)
+                    build()
+                }
+            }.apply { setBackgroundColor(Cfg.COLOR_VALUES[slots[i].color]) })
         }
         root.addView(TextView(this).apply {
             text = sceneStatus; textSize = 22f; setTextColor(Color.WHITE); setPadding(0, 30, 0, 0)
