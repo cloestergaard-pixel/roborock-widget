@@ -31,9 +31,9 @@ class WidgetConfigActivity : Activity() {
         val old = Cfg.load(p, widgetId)
         if (old != null) {
             devIdx = devs.indexOfFirst { it.duid == old.duid }.coerceAtLeast(0)
-            count = old.slots.size.coerceIn(1, 6)
+            count = old.slots.size.coerceIn(1, 10)
             val l = Cfg.defaults().toMutableList()
-            old.slots.forEachIndexed { i, s -> if (i < 6) l[i] = s }
+            old.slots.forEachIndexed { i, s -> if (i < 10) l[i] = s }
             slots = l
         }
         root = LinearLayout(this).apply {
@@ -108,23 +108,17 @@ class WidgetConfigActivity : Activity() {
         })
         root.addView(label("Antal knapper"))
         root.addView(choice("$count") {
-            pick("Antal knapper", (1..6).map { it.toString() }) { i -> count = i + 1; build() }
+            pick("Antal knapper", (1..10).map { it.toString() }) { i -> count = i + 1; build() }
         })
         for (i in 0 until count) {
             root.addView(label("Knap ${i + 1}"))
             root.addView(choice(slots[i].label) {
-                val names = mutableListOf("START", "PAUSE", "STOP", "HJEM", "FIND")
+                val names = Cfg.ACTIONS.map { it.first }.toMutableList()
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 pick("Knap ${i + 1}", names) { w ->
                     val keep = slots[i].color
-                    val picked = when (w) {
-                        0 -> Cfg.Slot("START", "cmd", "app_start")
-                        1 -> Cfg.Slot("PAUSE", "cmd", "app_pause")
-                        2 -> Cfg.Slot("STOP", "cmd", "app_stop")
-                        3 -> Cfg.Slot("HJEM", "cmd", "app_charge")
-                        4 -> Cfg.Slot("FIND", "cmd", "find_me")
-                        else -> scenes[w - 5].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
-                    }
+                    val picked = if (w < Cfg.ACTIONS.size) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
+                        else scenes[w - Cfg.ACTIONS.size].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
                     build()
                 }

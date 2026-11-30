@@ -73,11 +73,12 @@ class RoborockWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION = "dk.roborockwidget.CMD"
-        private val BTN = intArrayOf(R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, R.id.btn5)
-        private val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2)
+        private val BTN = intArrayOf(R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, R.id.btn5, R.id.btn6, R.id.btn7, R.id.btn8, R.id.btn9)
+        private val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4)
         private val COLOR_RES = intArrayOf(
             R.drawable.btn, R.drawable.btn_cyan, R.drawable.btn_green, R.drawable.btn_orange,
-            R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple
+            R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple,
+            R.drawable.btn_red, R.drawable.btn_blue, R.drawable.btn_lime
         )
 
         fun defaultConfig(p: android.content.SharedPreferences): Cfg.W =
@@ -86,10 +87,10 @@ class RoborockWidget : AppWidgetProvider() {
         fun refresh(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val p = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
             val w = Cfg.load(p, id) ?: defaultConfig(p)
-            val n = w.slots.size.coerceIn(1, 6)
+            val n = w.slots.size.coerceIn(1, 10)
             val v = RemoteViews(ctx.packageName, R.layout.widget)
-            for (r in 0..2) v.setViewVisibility(ROW[r], if (n > r * 2) View.VISIBLE else View.GONE)
-            for (i in 0..5) {
+            for (r in 0..4) v.setViewVisibility(ROW[r], if (n > r * 2) View.VISIBLE else View.GONE)
+            for (i in 0..9) {
                 if (i < n) {
                     v.setViewVisibility(BTN[i], View.VISIBLE)
                     v.setTextViewText(BTN[i], w.slots[i].label)

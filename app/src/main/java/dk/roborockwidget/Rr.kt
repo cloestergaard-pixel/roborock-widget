@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.CRC32
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -257,12 +258,11 @@ object Rr {
         return listOf(5, 6, 3, 7, 1, 2, 0, 4).map { hx[it] }.joinToString("")
     }
 
-    private fun buildMessage(method: String, localKey: String): ByteArray {
+    private fun buildMessage(method: String, params: JSONArray, localKey: String, reqId: Int): ByteArray {
         val ts = System.currentTimeMillis() / 1000
         val seq = Random.nextInt(100000, 1000000)
         val r = Random.nextInt(10000, 100000)
-        val inner = JSONObject().put("id", Random.nextInt(10000, 32768))
-            .put("method", method).put("params", JSONArray())
+        val inner = JSONObject().put("id", reqId).put("method", method).put("params", params)
         val payload = JSONObject().put("dps", JSONObject().put("101", inner.toString()))
             .put("t", ts).toString().toByteArray()
         val key = md5((encodeTs(ts) + localKey + SALT).toByteArray())
@@ -280,8 +280,57 @@ object Rr {
         return bb.array()
     }
 
-    /** Send en kommando (fx app_start) til støvsugeren via Roborocks sky. */
-    fun command(p: SharedPreferences, duid: String, method: String): String {
+    /** Afkoder et svar (protokol 102) fra støvsugeren. Returnerer det indre JSON-svar eller null. */
+    private fun decodeResponse(data: ByteArray, localKey: String): JSONObject? {
+        try {
+            if (data.size < 3 + 4 + 4 + 4 + 2 + 2 + 4) return null
+            val bb = ByteBuffer.wrap(data)
+            bb.position(3)
+            bb.getInt(); bb.getInt()
+            val ts = bb.getInt().toLong() and 0xFFFFFFFFL
+            val proto = bb.getShort().toInt() and 0xFFFF
+            if (proto != 102) return null
+            val len = bb.getShort().toInt() and 0xFFFF
+            if (len <= 0 || bb.remaining() < len + 4) return null
+            val ct = ByteArray(len)
+            bb.get(ct)
+            val key = md5((encodeTs(ts) + localKey + SALT).toByteArray())
+            val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
+            val j = JSONObject(String(cipher.doFinal(ct)))
+            val s = j.optJSONObject("dps")?.optString("102", "") ?: ""
+            return if (s.isEmpty()) null else JSONObject(s)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    private val STATES = mapOf(
+        1 to "Starter", 2 to "Taget af laderen", 3 to "Venter", 4 to "Fjernstyret", 5 to "Rengør",
+        6 to "Kører hjem", 7 to "Manuel tilstand", 8 to "Lader", 9 to "Opladningsfejl", 10 to "På pause",
+        11 to "Punktrengøring", 12 to "Fejl", 13 to "Lukker ned", 14 to "Opdaterer", 15 to "Dokker",
+        16 to "Kører til punkt", 17 to "Zonerengøring", 18 to "Områderengøring", 22 to "Tømmer støvbeholder",
+        23 to "Vasker mop", 26 to "Kører til mopvask", 100 to "Fuldt opladet"
+    )
+
+    private fun describe(method: String, inner: JSONObject): String {
+        val err = inner.optJSONObject("error")
+        if (err != null) return "Fejl: " + err.optString("message", err.toString()).take(60)
+        val res = inner.optJSONArray("result")
+        if (method == "get_status") {
+            val o = res?.optJSONObject(0) ?: return "Ingen status"
+            val st = STATES[o.optInt("state", -1)] ?: "ukendt tilstand"
+            val bat = if (o.has("battery")) ", batteri " + o.optInt("battery") + "%" else ""
+            val e = o.optInt("error_code", 0)
+            return st + bat + if (e != 0) ", fejlkode $e" else ""
+        }
+        return if (res != null && res.optString(0) == "ok") "OK" else "Svar: " + (res?.toString() ?: "?").take(60)
+    }
+
+    /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
+    fun command(p: SharedPreferences, duid: String, spec: String): String {
+        val method = spec.substringBefore('|')
+        val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
         val u = p.getString("u", "") ?: ""
         val s = p.getString("s", "") ?: ""
         val k = p.getString("k", "") ?: ""
@@ -294,6 +343,8 @@ object Rr {
         val pass = md5hex("$s:$k").substring(16)
         val inTopic = "rr/m/i/$u/$user/$duid"
         val outTopic = "rr/m/o/$u/$user/$duid"
+        val reqId = Random.nextInt(10000, 32768)
+        val reply = AtomicReference<JSONObject?>(null)
 
         val client = MqttClient(server, rnd(16), MemoryPersistence())
         val got = CountDownLatch(1)
@@ -307,15 +358,20 @@ object Rr {
             o.mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
             client.setCallback(object : MqttCallback {
                 override fun connectionLost(cause: Throwable?) {}
-                override fun messageArrived(topic: String?, message: MqttMessage?) { got.countDown() }
+                override fun messageArrived(topic: String?, message: MqttMessage?) {
+                    val j = message?.payload?.let { decodeResponse(it, local) } ?: return
+                    if (j.optInt("id") == reqId) { reply.set(j); got.countDown() }
+                }
                 override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             })
             client.connect(o)
             client.subscribe(outTopic, 1)
-            val m = MqttMessage(buildMessage(method, local))
+            val m = MqttMessage(buildMessage(method, params, local, reqId))
             m.qos = 1
             client.publish(inTopic, m)
-            return if (got.await(4, TimeUnit.SECONDS)) "OK" else "Sendt (intet svar endnu)"
+            got.await(5, TimeUnit.SECONDS)
+            val r = reply.get()
+            return if (r != null) describe(method, r) else "Sendt (intet svar)"
         } finally {
             try { client.disconnect() } catch (_: Exception) {}
             try { client.close() } catch (_: Exception) {}
