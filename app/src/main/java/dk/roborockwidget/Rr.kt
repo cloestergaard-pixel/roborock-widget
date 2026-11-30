@@ -122,11 +122,6 @@ object Rr {
         if (email.isEmpty() || base.isEmpty()) throw Exception("Tryk først SEND KODE")
         val cid = mapOf("header_clientid" to clientId(email, dev))
 
-        val ks = rnd(16)
-        val ksr = http("POST", "$base/api/v3/key/sign?s=${enc(ks)}", cid)
-        val k = ksr.optJSONObject("data")?.optString("k").orEmpty()
-        if (k.isEmpty()) throw Exception("Login-trin 1 fejlede (${ksr.optInt("code")})")
-
         var major = 14; var minor = 0
         try {
             val a = http("GET", "$base/api/v3/app/agreement/latest?country=${enc(country)}", mapOf("header_clientlang" to "en"))
@@ -138,22 +133,31 @@ object Rr {
             }
         } catch (_: Exception) {}
 
-        val lr = http(
-            "POST", "$base/api/v4/auth/email/login/code",
-            cid + mapOf(
-                "x-mercy-ks" to ks, "x-mercy-k" to k, "header_clientlang" to "en",
-                "header_appversion" to "4.54.02", "header_phonesystem" to "iOS",
-                "header_phonemodel" to "iPhone16,1"
-            ),
-            mapOf(
-                "country" to country, "countryCode" to cc, "email" to email, "code" to code,
-                "majorVersion" to major.toString(), "minorVersion" to minor.toString()
+        var lr = JSONObject()
+        for (attempt in 0..2) {
+            val ks = rnd(16)
+            val ksr = http("POST", "$base/api/v3/key/sign?s=${enc(ks)}", cid)
+            val k = ksr.optJSONObject("data")?.optString("k").orEmpty()
+            if (k.isEmpty()) throw Exception("Login-trin 1 fejlede (${ksr.optInt("code")})")
+            lr = http(
+                "POST", "$base/api/v4/auth/email/login/code",
+                cid + mapOf(
+                    "x-mercy-ks" to ks, "x-mercy-k" to k, "header_clientlang" to "en",
+                    "header_appversion" to "4.54.02", "header_phonesystem" to "iOS",
+                    "header_phonemodel" to "iPhone16,1"
+                ),
+                mapOf(
+                    "country" to country, "countryCode" to cc, "email" to email, "code" to code,
+                    "majorVersion" to major.toString(), "minorVersion" to minor.toString()
+                )
             )
-        )
+            if (lr.optInt("code") != 2018) break
+            Thread.sleep(1500)
+        }
         val rc = lr.optInt("code")
         if (rc != 200) throw Exception(
             when (rc) {
-                2018 -> "Forkert kode"
+                2018 -> "Forkert eller gammel kode. Brug koden fra den nyeste e-mail"
                 3009 -> "Åbn Roborock-appen og accepter vilkårene først"
                 3006 -> "Vilkårene skal accepteres igen i Roborock-appen"
                 3039 -> "Kontoen findes ikke i den valgte region"
@@ -194,8 +198,14 @@ object Rr {
                 .put("localKey", d.getString("localKey")))
             names.add(d.optString("name", "Roborock"))
         }
+        val roomNames = JSONObject()
+        val ra = result.optJSONArray("rooms") ?: JSONArray()
+        for (i in 0 until ra.length()) {
+            val o = ra.optJSONObject(i) ?: continue
+            roomNames.put(o.opt("id").toString(), o.optString("name", ""))
+        }
         p.edit().putString("u", u).putString("s", s).putString("h", h).putString("k", kk)
-            .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).apply()
+            .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).putString("rooms", roomNames.toString()).apply()
         return names.joinToString(", ")
     }
 
@@ -327,16 +337,14 @@ object Rr {
         return if (res != null && res.optString(0) == "ok") "OK" else "Svar: " + (res?.toString() ?: "?").take(60)
     }
 
-    /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
-    fun command(p: SharedPreferences, duid: String, spec: String): String {
-        val method = spec.substringBefore('|')
-        val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
+    /** Send en kommando til støvsugeren og vent kort på svaret. Returnerer svaret eller null. */
+    private fun exchange(p: SharedPreferences, duid: String, method: String, params: JSONArray, waitSec: Long): JSONObject? {
         val u = p.getString("u", "") ?: ""
         val s = p.getString("s", "") ?: ""
         val k = p.getString("k", "") ?: ""
         val mqtt = p.getString("mqtt", "") ?: ""
         val local = devices(p).firstOrNull { it.duid == duid }?.localKey ?: ""
-        if (u.isEmpty() || duid.isEmpty() || local.isEmpty()) return "Åbn appen og log ind igen"
+        if (u.isEmpty() || duid.isEmpty() || local.isEmpty()) throw Exception("Åbn appen og log ind igen")
         val uri = URI(mqtt)
         val server = (if (uri.scheme == "ssl" || uri.scheme == "mqtts") "ssl" else "tcp") + "://" + uri.host + ":" + uri.port
         val user = md5hex("$u:$k").substring(2, 10)
@@ -369,12 +377,35 @@ object Rr {
             val m = MqttMessage(buildMessage(method, params, local, reqId))
             m.qos = 1
             client.publish(inTopic, m)
-            got.await(5, TimeUnit.SECONDS)
-            val r = reply.get()
-            return if (r != null) describe(method, r) else "Sendt (intet svar)"
+            got.await(waitSec, TimeUnit.SECONDS)
+            return reply.get()
         } finally {
             try { client.disconnect() } catch (_: Exception) {}
             try { client.close() } catch (_: Exception) {}
         }
+    }
+
+    /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
+    fun command(p: SharedPreferences, duid: String, spec: String): String {
+        val method = spec.substringBefore('|')
+        val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
+        val r = exchange(p, duid, method, params, 5)
+        return if (r != null) describe(method, r) else "Sendt (intet svar)"
+    }
+
+    /** Hent støvsugerens rum: (rum-nummer på kortet, navn). */
+    fun rooms(p: SharedPreferences, duid: String): List<Pair<Int, String>> {
+        val r = exchange(p, duid, "get_room_mapping", JSONArray(), 8) ?: throw Exception("Intet svar fra støvsugeren")
+        val res = r.optJSONArray("result") ?: JSONArray()
+        val names = try { JSONObject(p.getString("rooms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val out = ArrayList<Pair<Int, String>>()
+        for (i in 0 until res.length()) {
+            val e = res.optJSONArray(i) ?: continue
+            val seg = e.optInt(0, -1)
+            if (seg < 0) continue
+            val name = names.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
+            out.add(Pair(seg, name))
+        }
+        return out
     }
 }

@@ -38,7 +38,7 @@ class RoborockWidget : AppWidgetProvider() {
         val p = context.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         val w = Cfg.load(p, id) ?: defaultConfig(p)
         val slot = w.slots.getOrNull(idx) ?: return
-        if (p.getBoolean("fb", true)) feedback(context)
+        Fb.tap(context, 300, true)
         val pending = goAsync()
         Thread {
             val msg = try {

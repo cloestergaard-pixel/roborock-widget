@@ -83,10 +83,8 @@ class WidgetConfigActivity : Activity() {
         text = t; textSize = 24f; setTextColor(Color.YELLOW); setPadding(0, 36, 0, 8)
     }
 
-    private fun choice(t: String, onClick: () -> Unit) = Button(this).apply {
-        text = t; textSize = 26f; setTextColor(Color.BLACK); setBackgroundColor(Color.YELLOW)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 180)
-        setOnClickListener { onClick() }
+    private fun choice(t: String, onClick: () -> Unit) = Ui.button(this, t, Ui.YELLOW, 180).apply {
+        setOnClickListener { Fb.tap(this@WidgetConfigActivity); onClick() }
     }
 
     private fun build() {
@@ -114,11 +112,14 @@ class WidgetConfigActivity : Activity() {
             root.addView(label("Knap ${i + 1}"))
             root.addView(choice(slots[i].label) {
                 val names = Cfg.ACTIONS.map { it.first }.toMutableList()
+                names.add("Rengør bestemt rum (1, 2 eller 3 gange)")
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 pick("Knap ${i + 1}", names) { w ->
                     val keep = slots[i].color
-                    val picked = if (w < Cfg.ACTIONS.size) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
-                        else scenes[w - Cfg.ACTIONS.size].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
+                    val n = Cfg.ACTIONS.size
+                    if (w == n) { pickRoom(i); return@pick }
+                    val picked = if (w < n) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
+                        else scenes[w - n - 1].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
                     build()
                 }
@@ -136,6 +137,37 @@ class WidgetConfigActivity : Activity() {
         root.addView(choice("GEM") { save() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = 50
         })
+    }
+
+    private fun pickRoom(i: Int) {
+        val duid = devs[devIdx].duid
+        sceneStatus = "Henter rum fra støvsugeren (kan tage lidt tid)..."
+        build()
+        Thread {
+            try {
+                val rooms = Rr.rooms(p, duid)
+                runOnUiThread {
+                    sceneStatus = ""
+                    build()
+                    if (rooms.isEmpty()) {
+                        sceneStatus = "Ingen rum fundet. Støvsugeren skal have et gemt kort med rum."
+                        build()
+                    } else {
+                        pick("Vælg rum", rooms.map { it.second }) { r ->
+                            pick("Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
+                                val times = t + 1
+                                val room = rooms[r]
+                                val spec = "app_segment_clean|[{\"segments\":[${room.first}],\"repeat\":$times}]"
+                                slots[i] = Cfg.Slot(room.second + " ×" + times, "cmd", spec, slots[i].color)
+                                build()
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { sceneStatus = "Rum: " + (e.message ?: "fejl"); build() }
+            }
+        }.start()
     }
 
     private fun save() {
