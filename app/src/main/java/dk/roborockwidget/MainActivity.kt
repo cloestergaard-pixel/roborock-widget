@@ -68,7 +68,10 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        val voice = Ui.button(this, "🎤 TALESTYRING")
+        voice.setOnClickListener { Fb.tap(this); startActivity(android.content.Intent(this, VoiceSettingsActivity::class.java)) }
         root.addView(Ui.title(this, "Roborock"))
+        root.addView(voice)
         root.addView(Ui.label(this, "E-mail")); root.addView(email)
         root.addView(send)
         root.addView(Ui.label(this, "Kode")); root.addView(code)

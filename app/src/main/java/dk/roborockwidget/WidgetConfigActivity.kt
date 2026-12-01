@@ -113,13 +113,15 @@ class WidgetConfigActivity : Activity() {
             root.addView(choice(slots[i].label) {
                 val names = Cfg.ACTIONS.map { it.first }.toMutableList()
                 names.add("Rengør bestemt rum (1, 2 eller 3 gange)")
+                names.add("🎤 Mikrofon: talestyring (sig en kommando)")
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 pick("Knap ${i + 1}", names) { w ->
                     val keep = slots[i].color
                     val n = Cfg.ACTIONS.size
                     if (w == n) { pickRoom(i); return@pick }
+                    if (w == n + 1) { slots[i] = Cfg.Slot("🎤 TAL", "voice", "", keep); build(); return@pick }
                     val picked = if (w < n) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
-                        else scenes[w - n - 1].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
+                        else scenes[w - n - 2].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
                     build()
                 }

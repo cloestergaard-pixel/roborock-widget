@@ -57,30 +57,55 @@ class ResultActivity : Activity() {
         handle(intent)
     }
 
+    private fun scheduleClose(ms: Long) {
+        val r = Runnable { finish() }
+        closer = r
+        handler.postDelayed(r, ms)
+    }
+
     private fun handle(intent: Intent) {
         closer?.let { handler.removeCallbacks(it) }
         val my = ++gen
-        val id = intent.getIntExtra("id", -1)
-        val idx = intent.getIntExtra("idx", -1)
+        val text = intent.getStringExtra("text")
+        if (text != null) {
+            val t = intent.getStringExtra("title") ?: ""
+            title.text = t
+            msg.text = text
+            frame.setStroke(10, 0xFFFF3D3D.toInt())
+            panel.announceForAccessibility("$t. $text")
+            scheduleClose(8000)
+            return
+        }
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
-        val w = Cfg.load(p, id) ?: RoborockWidget.defaultConfig(p)
-        val slot = w.slots.getOrNull(idx)
+        val direct = intent.getStringExtra("value")
+        val slot: Cfg.Slot?
+        val duid: String
+        if (direct != null) {
+            slot = Cfg.Slot(intent.getStringExtra("label") ?: "", intent.getStringExtra("kind") ?: "cmd", direct)
+            duid = intent.getStringExtra("duid") ?: ""
+        } else {
+            val id = intent.getIntExtra("id", -1)
+            val idx = intent.getIntExtra("idx", -1)
+            val w = Cfg.load(p, id) ?: RoborockWidget.defaultConfig(p)
+            slot = w.slots.getOrNull(idx)
+            duid = w.duid
+        }
         if (slot == null) { finish(); return }
         Fb.tap(this, 300, true)
         frame.setStroke(10, 0xFFFFD600.toInt())
         title.text = slot.label
         msg.text = "Sender..."
         Thread {
-            val res = try { if (slot.kind == "scene") Rr.runScene(p, slot.value.toLong()) else Rr.command(p, w.duid, slot.value) } catch (e: Exception) { "Fejl: " + (e.message ?: "ingen forbindelse") }
+            val res = try {
+                if (slot.kind == "scene") Rr.runScene(p, slot.value.toLong()) else Rr.command(p, duid, slot.value)
+            } catch (e: Exception) { "Fejl: " + (e.message ?: "ingen forbindelse") }
             runOnUiThread {
                 if (my != gen) return@runOnUiThread
                 val bad = res.startsWith("Fejl") || res.startsWith("Åbn appen") || res.startsWith("Log ind")
                 frame.setStroke(10, if (bad) 0xFFFF3D3D.toInt() else 0xFF00E676.toInt())
                 msg.text = res
                 panel.announceForAccessibility(slot.label + ". " + res)
-                val r = Runnable { finish() }
-                closer = r
-                handler.postDelayed(r, if (bad) 9000 else 6000)
+                scheduleClose(if (bad) 9000 else 6000)
             }
         }.start()
     }

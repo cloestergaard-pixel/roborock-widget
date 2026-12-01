@@ -1,6 +1,10 @@
 package dk.roborockwidget
 
+import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
+import android.view.View
+import android.widget.ArrayAdapter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -57,4 +61,17 @@ object Ui {
     }
 
     val TEXT = InputType.TYPE_CLASS_TEXT
+
+    fun pick(act: Activity, title: String, items: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
+        val adapter = object : ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, items) {
+            override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
+                val v = super.getView(pos, cv, parent) as TextView
+                v.textSize = 26f
+                v.setPadding(30, 30, 30, 30)
+                if (colors != null) { v.setBackgroundColor(colors[pos]); v.setTextColor(Color.BLACK) }
+                return v
+            }
+        }
+        AlertDialog.Builder(act).setTitle(title).setAdapter(adapter) { _, w -> onPick(w) }.show()
+    }
 }

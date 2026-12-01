@@ -96,7 +96,8 @@ class RoborockWidget : AppWidgetProvider() {
                     v.setTextViewText(BTN[i], w.slots[i].label)
                     v.setInt(BTN[i], "setBackgroundResource", COLOR_RES[w.slots[i].color.coerceIn(0, COLOR_RES.size - 1)])
                     v.setContentDescription(BTN[i], w.slots[i].label)
-                    val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val target = if (w.slots[i].kind == "voice") VoiceActivity::class.java else ResultActivity::class.java
+                    val intent = Intent(ctx, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         .setData(Uri.parse("rr://widget/$id/$i")).putExtra("id", id).putExtra("idx", i)
                     val pi = PendingIntent.getActivity(
                         ctx, id * 10 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
