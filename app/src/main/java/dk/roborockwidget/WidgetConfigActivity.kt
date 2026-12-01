@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -83,7 +84,7 @@ class WidgetConfigActivity : Activity() {
         text = t; textSize = 24f; setTextColor(Color.YELLOW); setPadding(0, 36, 0, 8)
     }
 
-    private fun choice(t: String, onClick: () -> Unit) = Ui.button(this, t, Ui.YELLOW, 180).apply {
+    private fun choice(t: String, bg: Int = Ui.YELLOW, onClick: () -> Unit) = Ui.button(this, t, bg, 180).apply {
         setOnClickListener { Fb.tap(this@WidgetConfigActivity); onClick() }
     }
 
@@ -119,13 +120,14 @@ class WidgetConfigActivity : Activity() {
                     val keep = slots[i].color
                     val n = Cfg.ACTIONS.size
                     if (w == n) { pickRoom(i); return@pick }
-                    if (w == n + 1) { slots[i] = Cfg.Slot("🎤 TAL", "voice", "", keep); build(); return@pick }
+                    if (w == n + 1) { slots[i] = Cfg.Slot("🎤", "voice", "", keep); build(); return@pick }
                     val picked = if (w < n) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
                         else scenes[w - n - 2].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
                     slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
                     build()
                 }
             })
+            root.addView(choice("Tekst: " + slots[i].label, Color.WHITE) { editLabel(i) })
             root.addView(choice("Farve: " + Cfg.COLOR_NAMES[slots[i].color]) {
                 pick("Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
                     slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c)
@@ -139,6 +141,25 @@ class WidgetConfigActivity : Activity() {
         root.addView(choice("GEM") { save() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = 50
         })
+    }
+
+    private fun editLabel(i: Int) {
+        val input = Ui.input(this, "Tekst på knappen", InputType.TYPE_CLASS_TEXT)
+        input.setText(slots[i].label)
+        input.setSelection(input.text.length)
+        val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
+        AlertDialog.Builder(this)
+            .setTitle("Tekst på knap ${i + 1}")
+            .setView(box)
+            .setPositiveButton("GEM") { _, _ ->
+                val t = input.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    slots[i] = Cfg.Slot(t, slots[i].kind, slots[i].value, slots[i].color)
+                    build()
+                }
+            }
+            .setNegativeButton("ANNULLER", null)
+            .show()
     }
 
     private fun pickRoom(i: Int) {

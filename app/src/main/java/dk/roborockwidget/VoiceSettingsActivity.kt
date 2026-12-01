@@ -74,10 +74,8 @@ class VoiceSettingsActivity : Activity() {
     private fun askPhrase(prefill: String, duid: String) {
         val input = Ui.input(this, "fx: start støvsugning", InputType.TYPE_CLASS_TEXT)
         input.setText(prefill)
-        input.setTextColor(Color.BLACK)
-        input.setHintTextColor(0xFF555555.toInt())
-        input.background = null
-        val box = FrameLayout(this).apply { setPadding(40, 20, 40, 0); addView(input) }
+        input.setSelection(input.text.length)
+        val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
         AlertDialog.Builder(this)
             .setTitle("Hvad skal du sige?")
             .setView(box)
