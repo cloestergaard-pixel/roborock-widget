@@ -28,7 +28,7 @@ object Ui {
         setBackgroundColor(bg)
         typeface = Typeface.DEFAULT_BOLD
         stateListAnimator = null
-        maxLines = 2
+        maxLines = if (t.isBlank()) 3 else t.trim().split(Regex("\\s+")).size.coerceIn(1, 3)
         setPadding(24, 12, 24, 12)
         setAutoSizeTextTypeUniformWithConfiguration(16, maxSp, 2, TypedValue.COMPLEX_UNIT_SP)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h).apply { topMargin = 30 }

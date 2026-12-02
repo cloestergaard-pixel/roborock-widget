@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/b"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_margin="4dp"
+    android:background="@drawable/btn"
+    android:gravity="center"
+    android:maxLines="2"
+    android:padding="4dp"
+    android:text="-"
+    android:textColor="#000000"
+    android:textStyle="bold"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="10sp"
+    android:autoSizeMaxTextSize="90sp"
+    android:autoSizeStepGranularity="2sp" />

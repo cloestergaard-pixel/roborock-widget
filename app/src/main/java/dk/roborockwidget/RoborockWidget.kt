@@ -73,13 +73,19 @@ class RoborockWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION = "dk.roborockwidget.CMD"
-        private val BTN = intArrayOf(R.id.btn0, R.id.btn1, R.id.btn2, R.id.btn3, R.id.btn4, R.id.btn5, R.id.btn6, R.id.btn7, R.id.btn8, R.id.btn9, R.id.btn10, R.id.btn11, R.id.btn12, R.id.btn13, R.id.btn14, R.id.btn15, R.id.btn16, R.id.btn17, R.id.btn18, R.id.btn19, R.id.btn20, R.id.btn21, R.id.btn22, R.id.btn23, R.id.btn24, R.id.btn25, R.id.btn26, R.id.btn27, R.id.btn28, R.id.btn29, R.id.btn30, R.id.btn31, R.id.btn32, R.id.btn33, R.id.btn34, R.id.btn35, R.id.btn36, R.id.btn37, R.id.btn38, R.id.btn39, R.id.btn40, R.id.btn41, R.id.btn42, R.id.btn43, R.id.btn44, R.id.btn45, R.id.btn46, R.id.btn47)
-        private val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7, R.id.row8, R.id.row9, R.id.row10, R.id.row11)
         private val COLOR_RES = intArrayOf(
             R.drawable.btn, R.drawable.btn_cyan, R.drawable.btn_green, R.drawable.btn_orange,
             R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple,
             R.drawable.btn_red, R.drawable.btn_blue, R.drawable.btn_lime
         )
+        private fun layoutFor(label: String): Int {
+            val words = label.trim().split(Regex("\\s+")).size
+            return when {
+                words <= 1 -> R.layout.btn1
+                words == 2 -> R.layout.btn2
+                else -> R.layout.btn3
+            }
+        }
 
         fun defaultConfig(p: android.content.SharedPreferences): Cfg.W =
             Cfg.W(Rr.devices(p).firstOrNull()?.duid ?: "", Cfg.defaults().take(4))
@@ -89,28 +95,28 @@ class RoborockWidget : AppWidgetProvider() {
             val w = Cfg.load(p, id) ?: defaultConfig(p)
             val cols = w.cols.coerceIn(1, 4)
             val n = w.slots.size.coerceIn(1, Cfg.maxButtons(cols))
-            val rowsUsed = (n + cols - 1) / cols
             val v = RemoteViews(ctx.packageName, R.layout.widget)
-            for (r in 0 until 12) v.setViewVisibility(ROW[r], if (r < rowsUsed) View.VISIBLE else View.GONE)
-            for (pi in 0 until 48) {
-                val r = pi / 4
-                val k = pi % 4
-                val logical = r * cols + k
-                if (k < cols && logical < n) {
-                    val s = w.slots[logical]
-                    v.setViewVisibility(BTN[pi], View.VISIBLE)
-                    v.setTextViewText(BTN[pi], s.label)
-                    v.setInt(BTN[pi], "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
-                    v.setContentDescription(BTN[pi], if (s.kind == "voice") "Talestyring" else s.label)
+            v.removeAllViews(R.id.grid)
+            var i = 0
+            while (i < n) {
+                val row = RemoteViews(ctx.packageName, R.layout.row)
+                var k = 0
+                while (k < cols && i < n) {
+                    val s = w.slots[i]
+                    val b = RemoteViews(ctx.packageName, layoutFor(s.label))
+                    b.setTextViewText(R.id.b, s.label)
+                    b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
+                    b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label)
                     val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .setData(Uri.parse("rr://widget/$id/$logical")).putExtra("id", id).putExtra("idx", logical)
-                    val pend = PendingIntent.getActivity(
-                        ctx, id * 100 + logical, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        .setData(Uri.parse("rr://widget/$id/$i")).putExtra("id", id).putExtra("idx", i)
+                    b.setOnClickPendingIntent(
+                        R.id.b,
+                        PendingIntent.getActivity(ctx, id * 100 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     )
-                    v.setOnClickPendingIntent(BTN[pi], pend)
-                } else {
-                    v.setViewVisibility(BTN[pi], View.GONE)
+                    row.addView(R.id.row, b)
+                    i++; k++
                 }
+                v.addView(R.id.grid, row)
             }
             mgr.updateAppWidget(id, v)
         }

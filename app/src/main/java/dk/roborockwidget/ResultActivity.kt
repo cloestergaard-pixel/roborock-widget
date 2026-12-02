@@ -165,7 +165,6 @@ class ResultActivity : Activity() {
         frame.setStroke(10, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
         val h = (resources.displayMetrics.heightPixels * 0.40).toInt()
         val big = Ui.button(this, slot.label, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)], h, 140).apply {
-            maxLines = 3
             setOnClickListener {
                 // Ignorér et hurtigt dobbelttryk, så man ikke starter ved et uheld
                 if (System.currentTimeMillis() - shownAt < 700) return@setOnClickListener
