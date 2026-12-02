@@ -8,8 +8,6 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
-import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 
 class WidgetConfigActivity : Activity() {
@@ -18,10 +16,14 @@ class WidgetConfigActivity : Activity() {
     private var devs: List<Rr.Dev> = emptyList()
     private var devIdx = 0
     private var count = 4
+    private var cols = 2
+    private var magnify = false
     private var slots: MutableList<Cfg.Slot> = Cfg.defaults().toMutableList()
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
     private lateinit var root: LinearLayout
+
+    private val adv: Boolean get() = p.getBoolean("adv", false)
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -32,11 +34,12 @@ class WidgetConfigActivity : Activity() {
         val old = Cfg.load(p, widgetId)
         if (old != null) {
             devIdx = devs.indexOfFirst { it.duid == old.duid }.coerceAtLeast(0)
-            count = old.slots.size.coerceIn(1, 10)
-            val l = Cfg.defaults().toMutableList()
-            old.slots.forEachIndexed { i, s -> if (i < 10) l[i] = s }
-            slots = l
+            cols = old.cols
+            magnify = old.magnify
+            count = old.slots.size.coerceIn(1, Cfg.maxButtons(cols))
+            slots = old.slots.toMutableList()
         }
+        padSlots()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -45,6 +48,11 @@ class WidgetConfigActivity : Activity() {
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
         build()
         if (devs.isNotEmpty()) loadScenes()
+    }
+
+    private fun padSlots() {
+        val d = Cfg.defaults()
+        while (slots.size < count) slots.add(d[slots.size % d.size])
     }
 
     private fun loadScenes() {
@@ -67,80 +75,102 @@ class WidgetConfigActivity : Activity() {
         }.start()
     }
 
-    private fun pick(title: String, items: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
-        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
-            override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
-                val v = super.getView(pos, cv, parent) as TextView
-                v.textSize = 26f
-                v.setPadding(30, 30, 30, 30)
-                if (colors != null) { v.setBackgroundColor(colors[pos]); v.setTextColor(Color.BLACK) }
-                return v
-            }
-        }
-        AlertDialog.Builder(this).setTitle(title).setAdapter(adapter) { _, w -> onPick(w) }.show()
-    }
-
-    private fun label(t: String) = TextView(this).apply {
-        text = t; textSize = 24f; setTextColor(Color.YELLOW); setPadding(0, 36, 0, 8)
-    }
-
     private fun choice(t: String, bg: Int = Ui.YELLOW, onClick: () -> Unit) = Ui.button(this, t, bg, 180).apply {
         setOnClickListener { Fb.tap(this@WidgetConfigActivity); onClick() }
     }
 
+    private fun onOff(label: String, on: Boolean, toggle: () -> Unit) =
+        choice("$label: " + if (on) "TIL" else "FRA", if (on) Ui.GREEN else Ui.RED) { toggle(); build() }
+
     private fun build() {
+        val advanced = adv
         root.removeAllViews()
-        root.addView(TextView(this).apply { text = "Indstil widget"; textSize = 32f; setTextColor(Color.YELLOW) })
+        root.addView(Ui.title(this, "Indstil widget"))
         if (devs.isEmpty()) {
-            root.addView(TextView(this).apply {
-                text = "Ingen støvsugere. Åbn appen Roborock, og log ind først."
-                textSize = 26f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 40)
-            })
+            root.addView(Ui.body(this, "Ingen støvsugere. Åbn appen Roborock, og log ind først."))
             root.addView(choice("LUK") { finish() })
             return
         }
-        root.addView(label("Støvsuger"))
+
+        root.addView(onOff("AVANCEREDE FUNKTIONER", advanced) { p.edit().putBoolean("adv", !advanced).apply() })
+        root.addView(Ui.body(this,
+            if (advanced) "Avanceret: du kan også vælge kolonner, lup, farver, egen tekst, tale og flere funktioner."
+            else "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre."
+        ).apply { textSize = 20f; setPadding(0, 16, 0, 0) })
+
+        root.addView(Ui.label(this, "Støvsuger"))
         root.addView(choice(devs[devIdx].name) {
-            pick("Vælg støvsuger", devs.map { it.name }) { i ->
+            Ui.pick(this, "Vælg støvsuger", devs.map { it.name }) { i ->
                 if (i != devIdx) { devIdx = i; scenes = emptyList(); loadScenes() }
             }
         })
-        root.addView(label("Antal knapper"))
-        root.addView(choice("$count") {
-            pick("Antal knapper", (1..10).map { it.toString() }) { i -> count = i + 1; build() }
-        })
-        for (i in 0 until count) {
-            root.addView(label("Knap ${i + 1}"))
-            root.addView(choice(slots[i].label) {
-                val names = Cfg.ACTIONS.map { it.first }.toMutableList()
-                names.add("Rengør bestemt rum (1, 2 eller 3 gange)")
-                names.add("🎤 Mikrofon: talestyring (sig en kommando)")
-                scenes.forEach { names.add("Rutine: " + it.second) }
-                pick("Knap ${i + 1}", names) { w ->
-                    val keep = slots[i].color
-                    val n = Cfg.ACTIONS.size
-                    if (w == n) { pickRoom(i); return@pick }
-                    if (w == n + 1) { slots[i] = Cfg.Slot("🎤", "voice", "", keep); build(); return@pick }
-                    val picked = if (w < n) Cfg.ACTIONS[w].let { Cfg.Slot(it.second, "cmd", it.third) }
-                        else scenes[w - n - 2].let { Cfg.Slot(it.second, "scene", it.first.toString()) }
-                    slots[i] = Cfg.Slot(picked.label, picked.kind, picked.value, keep)
+
+        if (advanced) {
+            root.addView(Ui.label(this, "Kolonner"))
+            root.addView(choice("$cols") {
+                Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
+                    cols = i + 1
+                    count = count.coerceAtMost(Cfg.maxButtons(cols))
                     build()
                 }
             })
-            root.addView(choice("Tekst: " + slots[i].label, Color.WHITE) { editLabel(i) })
-            root.addView(choice("Farve: " + Cfg.COLOR_NAMES[slots[i].color]) {
-                pick("Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
-                    slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c)
-                    build()
-                }
-            }.apply { setBackgroundColor(Cfg.COLOR_VALUES[slots[i].color]) })
+            root.addView(Ui.label(this, "Lup"))
+            root.addView(onOff("LUP", magnify) { magnify = !magnify })
+            root.addView(Ui.label(this, "Tale"))
+            root.addView(onOff("TALE TILBAGEMELDING", p.getBoolean("speak", true)) {
+                p.edit().putBoolean("speak", !p.getBoolean("speak", true)).apply()
+            })
         }
-        root.addView(TextView(this).apply {
-            text = sceneStatus; textSize = 22f; setTextColor(Color.WHITE); setPadding(0, 30, 0, 0)
+
+        val maxCount = if (advanced) Cfg.maxButtons(cols) else 6
+        root.addView(Ui.label(this, "Antal knapper"))
+        root.addView(choice("$count") {
+            Ui.pick(this, "Antal knapper", (1..maxCount).map { it.toString() }) { i ->
+                count = i + 1
+                padSlots()
+                build()
+            }
         })
-        root.addView(choice("GEM") { save() }.apply {
+
+        for (i in 0 until count) {
+            root.addView(Ui.label(this, "Knap ${i + 1}"))
+            root.addView(choice(slots[i].label) { pickAction(i) })
+            if (advanced) {
+                root.addView(choice("Tekst: " + slots[i].label, Color.WHITE) { editLabel(i) })
+                root.addView(choice("Farve: " + Cfg.COLOR_NAMES[slots[i].color]) {
+                    Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
+                        slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c)
+                        build()
+                    }
+                }.apply { setBackgroundColor(Cfg.COLOR_VALUES[slots[i].color]) })
+            }
+        }
+        root.addView(Ui.body(this, sceneStatus).apply { textSize = 20f; setPadding(0, 30, 0, 0) })
+        root.addView(choice("GEM", Ui.GREEN) { save() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = 50
         })
+    }
+
+    private fun setSlot(i: Int, s: Cfg.Slot) {
+        slots[i] = Cfg.Slot(s.label, s.kind, s.value, slots[i].color)
+        build()
+    }
+
+    private fun pickAction(i: Int) {
+        val names = ArrayList<String>()
+        val acts = ArrayList<() -> Unit>()
+        fun add(n: String, a: () -> Unit) { names.add(n); acts.add(a) }
+        val upTo = if (adv) Cfg.ACTIONS.size else Cfg.BASIC_COUNT
+        for (j in 0 until upTo) {
+            val a = Cfg.ACTIONS[j]
+            add(a.first) { setSlot(i, Cfg.Slot(a.second, "cmd", a.third)) }
+        }
+        if (adv) {
+            add("Rengør bestemt rum (1, 2 eller 3 gange)") { pickRoom(i) }
+            add("🎤 Mikrofon: talestyring (sig en kommando)") { setSlot(i, Cfg.Slot("🎤", "voice", "")) }
+        }
+        scenes.forEach { sc -> add("Rutine: " + sc.second) { setSlot(i, Cfg.Slot(sc.second, "scene", sc.first.toString())) } }
+        Ui.pick(this, "Knap ${i + 1}", names) { w -> acts[w]() }
     }
 
     private fun editLabel(i: Int) {
@@ -176,13 +206,12 @@ class WidgetConfigActivity : Activity() {
                         sceneStatus = "Ingen rum fundet. Støvsugeren skal have et gemt kort med rum."
                         build()
                     } else {
-                        pick("Vælg rum", rooms.map { it.second }) { r ->
-                            pick("Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
+                        Ui.pick(this, "Vælg rum", rooms.map { it.second }) { r ->
+                            Ui.pick(this, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                                 val times = t + 1
                                 val room = rooms[r]
                                 val spec = "app_segment_clean|[{\"segments\":[${room.first}],\"repeat\":$times}]"
-                                slots[i] = Cfg.Slot(room.second + " ×" + times, "cmd", spec, slots[i].color)
-                                build()
+                                setSlot(i, Cfg.Slot(room.second + " ×" + times, "cmd", spec))
                             }
                         }
                     }
@@ -194,7 +223,8 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun save() {
-        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count)))
+        padSlots()
+        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count), cols, magnify))
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()

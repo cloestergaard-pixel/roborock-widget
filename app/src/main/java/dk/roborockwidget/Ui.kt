@@ -22,7 +22,7 @@ object Ui {
     val GREEN = 0xFF00E676.toInt()
     val RED = 0xFFFF3D3D.toInt()
 
-    fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190): Button = Button(ctx).apply {
+    fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = Button(ctx).apply {
         text = t
         setTextColor(Color.BLACK)
         setBackgroundColor(bg)
@@ -30,7 +30,7 @@ object Ui {
         stateListAnimator = null
         maxLines = 2
         setPadding(24, 12, 24, 12)
-        setAutoSizeTextTypeUniformWithConfiguration(16, 30, 2, TypedValue.COMPLEX_UNIT_SP)
+        setAutoSizeTextTypeUniformWithConfiguration(16, maxSp, 2, TypedValue.COMPLEX_UNIT_SP)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h).apply { topMargin = 30 }
     }
 

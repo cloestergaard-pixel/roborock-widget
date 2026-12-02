@@ -44,6 +44,18 @@ class MainActivity : Activity() {
             Fb.tap(this)
         }
         test.setOnClickListener { say(Fb.test(this)) }
+        val speak = Ui.button(this, "")
+        fun speakUpdate() {
+            val on = p.getBoolean("speak", true)
+            speak.text = if (on) "TALE TILBAGEMELDING: TIL" else "TALE TILBAGEMELDING: FRA"
+            speak.setBackgroundColor(if (on) Ui.GREEN else Ui.RED)
+        }
+        speakUpdate()
+        speak.setOnClickListener {
+            p.edit().putBoolean("speak", !p.getBoolean("speak", true)).apply()
+            speakUpdate()
+            Fb.tap(this)
+        }
 
         send.setOnClickListener {
             Fb.tap(this)
@@ -77,6 +89,7 @@ class MainActivity : Activity() {
         root.addView(Ui.label(this, "Kode")); root.addView(code)
         root.addView(login)
         root.addView(test)
+        root.addView(speak)
         root.addView(fb)
         root.addView(status)
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
