@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.Context
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.CheckedTextView
+import android.widget.ListView
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -73,5 +75,24 @@ object Ui {
             }
         }
         AlertDialog.Builder(act).setTitle(title).setAdapter(adapter) { _, w -> onPick(w) }.show()
+    }
+
+    fun pickMulti(act: Activity, title: String, items: List<String>, onDone: (List<Int>) -> Unit) {
+        val lv = ListView(act)
+        lv.choiceMode = ListView.CHOICE_MODE_MULTIPLE
+        lv.adapter = object : ArrayAdapter<String>(act, android.R.layout.simple_list_item_multiple_choice, items) {
+            override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
+                val v = super.getView(pos, cv, parent) as CheckedTextView
+                v.textSize = 26f
+                v.setPadding(30, 30, 30, 30)
+                return v
+            }
+        }
+        AlertDialog.Builder(act).setTitle(title).setView(lv)
+            .setPositiveButton("OK") { _, _ ->
+                val sel = items.indices.filter { lv.isItemChecked(it) }
+                if (sel.isNotEmpty()) onDone(sel)
+            }
+            .setNegativeButton("ANNULLER", null).show()
     }
 }

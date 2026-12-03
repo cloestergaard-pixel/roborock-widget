@@ -32,7 +32,7 @@ object Phrases {
             val m = Regex("^(.*) ×(\\d)$").find(slot.label)
             if (m != null) {
                 val n = m.groupValues[2].toInt()
-                return "Rengør " + m.groupValues[1] + ", " + n + (if (n == 1) " gang" else " gange")
+                return "Rengør " + m.groupValues[1].replace(" + ", " og ") + ", " + n + (if (n == 1) " gang" else " gange")
             }
             return "Rengør " + clean(slot.label)
         }

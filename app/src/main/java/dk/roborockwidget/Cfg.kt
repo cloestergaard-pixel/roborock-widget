@@ -48,6 +48,13 @@ object Cfg {
         Slot("VAND LAV", "cmd", "set_water_box_custom_mode|[201]"), Slot("VAND HØJ", "cmd", "set_water_box_custom_mode|[203]")
     )
 
+    /** Kommando til at rengøre ét eller flere rum (1 gang: simpel liste, flere gange: med repeat). */
+    fun roomSpec(ids: List<Int>, times: Int): String {
+        val list = ids.joinToString(",", "[", "]")
+        return if (times <= 1) "app_segment_clean|$list"
+        else "app_segment_clean|[{\"segments\":$list,\"repeat\":$times}]"
+    }
+
     fun load(p: SharedPreferences, id: Int): W? {
         val t = p.getString("w_$id", null) ?: return null
         return try {

@@ -65,7 +65,7 @@ class WidgetConfigActivity : Activity() {
                 runOnUiThread {
                     if (devs[devIdx].duid == duid) {
                         scenes = r
-                        sceneStatus = if (r.isEmpty()) "Ingen rutiner fundet for denne støvsuger" else "${r.size} rutiner fundet"
+                        sceneStatus = if (r.isEmpty()) "Ingen rutiner for denne støvsuger (ikke alle modeller har dem). Brug i stedet Rengør rum." else "${r.size} rutiner fundet"
                         build()
                     }
                 }
@@ -165,8 +165,8 @@ class WidgetConfigActivity : Activity() {
             val a = Cfg.ACTIONS[j]
             add(a.first) { setSlot(i, Cfg.Slot(a.second, "cmd", a.third)) }
         }
+        add("Rengør rum (vælg ét eller flere rum og antal gange)") { pickRoom(i) }
         if (adv) {
-            add("Rengør bestemt rum (1, 2 eller 3 gange)") { pickRoom(i) }
             add("🎤 Mikrofon: talestyring (sig en kommando)") { setSlot(i, Cfg.Slot("🎤", "voice", "")) }
         }
         scenes.forEach { sc -> add("Rutine: " + sc.second) { setSlot(i, Cfg.Slot(sc.second, "scene", sc.first.toString())) } }
@@ -206,12 +206,11 @@ class WidgetConfigActivity : Activity() {
                         sceneStatus = "Ingen rum fundet. Støvsugeren skal have et gemt kort med rum."
                         build()
                     } else {
-                        Ui.pick(this, "Vælg rum", rooms.map { it.second }) { r ->
+                        Ui.pickMulti(this, "Vælg ét eller flere rum", rooms.map { it.second }) { sel ->
                             Ui.pick(this, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                                 val times = t + 1
-                                val room = rooms[r]
-                                val spec = "app_segment_clean|[{\"segments\":[${room.first}],\"repeat\":$times}]"
-                                setSlot(i, Cfg.Slot(room.second + " ×" + times, "cmd", spec))
+                                val names = sel.joinToString(" + ") { rooms[it].second }
+                                setSlot(i, Cfg.Slot("$names ×$times", "cmd", Cfg.roomSpec(sel.map { rooms[it].first }, times)))
                             }
                         }
                     }

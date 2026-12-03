@@ -14,7 +14,7 @@ object ActionPicker {
             act.runOnUiThread {
                 busy.dismiss()
                 val names = Cfg.ACTIONS.map { it.first }.toMutableList()
-                names.add("Rengør bestemt rum (1, 2 eller 3 gange)")
+                names.add("Rengør rum (ét eller flere, 1 til 3 gange)")
                 scenes.forEach { names.add("Rutine: " + it.second) }
                 Ui.pick(act, "Hvad skal ske?", names) { w ->
                     val n = Cfg.ACTIONS.size
@@ -39,12 +39,11 @@ object ActionPicker {
                     AlertDialog.Builder(act).setMessage("Kunne ikke hente rum. Støvsugeren skal have et gemt kort, og skal være online.")
                         .setPositiveButton("OK", null).show()
                 } else {
-                    Ui.pick(act, "Vælg rum", res.map { it.second }) { r ->
+                    Ui.pickMulti(act, "Vælg ét eller flere rum", res.map { it.second }) { sel ->
                         Ui.pick(act, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                             val times = t + 1
-                            val room = res[r]
-                            val spec = "app_segment_clean|[{\"segments\":[${room.first}],\"repeat\":$times}]"
-                            onDone(Cfg.Slot(room.second + " ×" + times, "cmd", spec))
+                            val names = sel.joinToString(" + ") { res[it].second }
+                            onDone(Cfg.Slot("$names ×$times", "cmd", Cfg.roomSpec(sel.map { res[it].first }, times)))
                         }
                     }
                 }
