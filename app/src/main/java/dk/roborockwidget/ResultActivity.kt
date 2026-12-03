@@ -160,7 +160,7 @@ class ResultActivity : Activity() {
     private fun showMagnifier(slot: Cfg.Slot, duid: String) {
         state = St.MAG
         shownAt = System.currentTimeMillis()
-        title.text = "Tryk igen for at starte"
+        title.text = "Tryk igen for at aktivere, eller tryk på luk"
         msg.visibility = android.view.View.GONE
         frame.setStroke(10, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
         val h = (resources.displayMetrics.heightPixels * 0.40).toInt()
@@ -173,7 +173,7 @@ class ResultActivity : Activity() {
             }
         }
         buttons.addView(big)
-        buttons.addView(Ui.button(this, "✖ LUK UDEN AT STARTE", Color.WHITE, 210).apply {
+        buttons.addView(Ui.button(this, "✖ LUK UDEN AT AKTIVERE", Color.WHITE, 210).apply {
             setOnClickListener { Fb.tap(this@ResultActivity); finish() }
         })
         val t = Phrases.confirm(slot)
