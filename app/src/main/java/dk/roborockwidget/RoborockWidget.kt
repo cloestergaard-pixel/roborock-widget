@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Bundle
+import android.util.TypedValue
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -71,6 +74,11 @@ class RoborockWidget : AppWidgetProvider() {
         } catch (_: Exception) {}
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle?) {
+        super.onAppWidgetOptionsChanged(context, mgr, id, newOptions)
+        refresh(context, mgr, id)
+    }
+
     companion object {
         const val ACTION = "dk.roborockwidget.CMD"
         private val COLOR_RES = intArrayOf(
@@ -78,14 +86,6 @@ class RoborockWidget : AppWidgetProvider() {
             R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple,
             R.drawable.btn_red, R.drawable.btn_blue, R.drawable.btn_lime
         )
-        private fun layoutFor(label: String): Int {
-            val words = label.trim().split(Regex("\\s+")).size
-            return when {
-                words <= 1 -> R.layout.btn1
-                words == 2 -> R.layout.btn2
-                else -> R.layout.btn3
-            }
-        }
 
         fun defaultConfig(p: android.content.SharedPreferences): Cfg.W =
             Cfg.W(Rr.devices(p).firstOrNull()?.duid ?: "", Cfg.defaults().take(4))
@@ -95,7 +95,29 @@ class RoborockWidget : AppWidgetProvider() {
             val w = Cfg.load(p, id) ?: defaultConfig(p)
             val cols = w.cols.coerceIn(1, 4)
             val n = w.slots.size.coerceIn(1, Cfg.maxButtons(cols))
+            val rows = (n + cols - 1) / cols
+
+            // Estimér størrelsen på hver knap, så teksten kan placeres uden at ord deles
+            val dm = ctx.resources.displayMetrics
+            val d = dm.density
+            val opts = mgr.getAppWidgetOptions(id)
+            val land = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            var wdp = if (land) opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) else opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            var hdp = if (land) opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) else opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            if (wdp <= 0) wdp = 250
+            if (hdp <= 0) hdp = 110
+            val titleDp = if (w.showTitle) 40f else 0f
+            val cellW = ((wdp - 12) * d) / cols - 16 * d
+            val cellH = ((hdp - 12 - titleDp) * d) / rows - 16 * d
+
             val v = RemoteViews(ctx.packageName, R.layout.widget)
+            if (w.showTitle) {
+                val t = w.title.ifBlank { Rr.devices(p).firstOrNull { it.duid == w.duid }?.name ?: "Robot støvsuger" }
+                v.setViewVisibility(R.id.title, View.VISIBLE)
+                v.setTextViewText(R.id.title, t)
+            } else {
+                v.setViewVisibility(R.id.title, View.GONE)
+            }
             v.removeAllViews(R.id.grid)
             var i = 0
             while (i < n) {
@@ -103,8 +125,10 @@ class RoborockWidget : AppWidgetProvider() {
                 var k = 0
                 while (k < cols && i < n) {
                     val s = w.slots[i]
-                    val b = RemoteViews(ctx.packageName, layoutFor(s.label))
-                    b.setTextViewText(R.id.b, s.label)
+                    val b = RemoteViews(ctx.packageName, R.layout.btn)
+                    val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, dm.scaledDensity)
+                    b.setTextViewText(R.id.b, fit.text)
+                    b.setTextViewTextSize(R.id.b, TypedValue.COMPLEX_UNIT_SP, fit.sp)
                     b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
                     b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label)
                     val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

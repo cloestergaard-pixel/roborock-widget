@@ -18,6 +18,8 @@ class WidgetConfigActivity : Activity() {
     private var count = 4
     private var cols = 2
     private var magnify = false
+    private var title = ""
+    private var showTitle = false
     private var slots: MutableList<Cfg.Slot> = Cfg.defaults().toMutableList()
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
@@ -32,13 +34,7 @@ class WidgetConfigActivity : Activity() {
         p = getSharedPreferences("cfg", MODE_PRIVATE)
         devs = Rr.devices(p)
         val old = Cfg.load(p, widgetId)
-        if (old != null) {
-            devIdx = devs.indexOfFirst { it.duid == old.duid }.coerceAtLeast(0)
-            cols = old.cols
-            magnify = old.magnify
-            count = old.slots.size.coerceIn(1, Cfg.maxButtons(cols))
-            slots = old.slots.toMutableList()
-        }
+        if (old != null) applyConfig(old)
         padSlots()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -50,12 +46,34 @@ class WidgetConfigActivity : Activity() {
         if (devs.isNotEmpty()) loadScenes()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Kommer man tilbage fra appen efter ny login, hentes listen over støvsugere igen
+        if (::root.isInitialized) {
+            val fresh = Rr.devices(p)
+            if (fresh.map { it.duid } != devs.map { it.duid }) { devs = fresh; devIdx = devIdx.coerceIn(0, (devs.size - 1).coerceAtLeast(0)) }
+            build()
+        }
+    }
+
+    private fun applyConfig(w: Cfg.W) {
+        devIdx = devs.indexOfFirst { it.duid == w.duid }.coerceAtLeast(0)
+        cols = w.cols
+        magnify = w.magnify
+        title = w.title
+        showTitle = w.showTitle
+        count = w.slots.size.coerceIn(1, Cfg.maxButtons(cols))
+        slots = w.slots.toMutableList()
+        padSlots()
+    }
+
     private fun padSlots() {
         val d = Cfg.defaults()
         while (slots.size < count) slots.add(d[slots.size % d.size])
     }
 
     private fun loadScenes() {
+        if (devs.isEmpty()) return
         sceneStatus = "Henter rutiner..."
         build()
         val duid = devs[devIdx].duid
@@ -63,7 +81,7 @@ class WidgetConfigActivity : Activity() {
             try {
                 val r = Rr.scenes(p, duid)
                 runOnUiThread {
-                    if (devs[devIdx].duid == duid) {
+                    if (devs.isNotEmpty() && devs[devIdx].duid == duid) {
                         scenes = r
                         sceneStatus = if (r.isEmpty()) "Ingen rutiner for denne støvsuger (ikke alle modeller har dem). Brug i stedet Rengør rum." else "${r.size} rutiner fundet"
                         build()
@@ -82,21 +100,27 @@ class WidgetConfigActivity : Activity() {
     private fun onOff(label: String, on: Boolean, toggle: () -> Unit) =
         choice("$label: " + if (on) "TIL" else "FRA", if (on) Ui.GREEN else Ui.RED) { toggle(); build() }
 
+    private fun openApp() = choice("ÅBN APPEN (LOG IND / OPDATÉR RUM)", Color.WHITE) {
+        startActivity(Intent(this, MainActivity::class.java))
+    }
+
     private fun build() {
         val advanced = adv
         root.removeAllViews()
         root.addView(Ui.title(this, "Indstil widget"))
         if (devs.isEmpty()) {
             root.addView(Ui.body(this, "Ingen støvsugere. Åbn appen Roborock, og log ind først."))
+            root.addView(openApp())
             root.addView(choice("LUK") { finish() })
             return
         }
 
         root.addView(onOff("AVANCEREDE FUNKTIONER", advanced) { p.edit().putBoolean("adv", !advanced).apply() })
         root.addView(Ui.body(this,
-            if (advanced) "Avanceret: du kan også vælge kolonner, lup, farver, egen tekst, tale og flere funktioner."
+            if (advanced) "Avanceret: du kan også vælge overskrift, kolonner, lup, farver, egen tekst, tale og flere funktioner."
             else "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre."
         ).apply { textSize = 20f; setPadding(0, 16, 0, 0) })
+        root.addView(choice("KOPIÉR FRA EN ANDEN WIDGET", Color.WHITE) { copyFrom() })
 
         root.addView(Ui.label(this, "Støvsuger"))
         root.addView(choice(devs[devIdx].name) {
@@ -106,6 +130,13 @@ class WidgetConfigActivity : Activity() {
         })
 
         if (advanced) {
+            root.addView(Ui.label(this, "Overskrift"))
+            root.addView(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
+            if (showTitle) {
+                root.addView(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Color.WHITE) {
+                    Ui.askText(this, "Overskrift", "fx Robot støvsuger", title) { t -> title = t; build() }
+                })
+            }
             root.addView(Ui.label(this, "Kolonner"))
             root.addView(choice("$cols") {
                 Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
@@ -146,9 +177,28 @@ class WidgetConfigActivity : Activity() {
             }
         }
         root.addView(Ui.body(this, sceneStatus).apply { textSize = 20f; setPadding(0, 30, 0, 0) })
+        root.addView(openApp())
         root.addView(choice("GEM", Ui.GREEN) { save() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = 50
         })
+    }
+
+    private fun copyFrom() {
+        val items = ArrayList<Pair<Int, Cfg.W>>()
+        for (k in p.all.keys) {
+            if (!k.startsWith("w_") || k == "w_$widgetId") continue
+            val id = k.removePrefix("w_").toIntOrNull() ?: continue
+            val w = Cfg.load(p, id) ?: continue
+            items.add(Pair(id, w))
+        }
+        if (items.isEmpty()) { sceneStatus = "Der er ingen andre widgets at kopiere fra."; build(); return }
+        val names = items.map { (id, w) ->
+            (if (w.showTitle && w.title.isNotBlank()) w.title else "Widget $id") + " (" + w.slots.size + " knapper)"
+        }
+        Ui.pick(this, "Kopiér opsætning fra", names) { i ->
+            applyConfig(items[i].second)
+            build()
+        }
     }
 
     private fun setSlot(i: Int, s: Cfg.Slot) {
@@ -193,20 +243,22 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun pickRoom(i: Int) {
-        val duid = devs[devIdx].duid
-        sceneStatus = "Henter rum fra støvsugeren (kan tage lidt tid)..."
+        val dev = devs[devIdx]
+        sceneStatus = "Henter rum fra " + dev.name + " (kan tage lidt tid)..."
         build()
         Thread {
             try {
-                val rooms = Rr.rooms(p, duid)
+                val rooms = Rr.rooms(p, dev.duid)
                 runOnUiThread {
-                    sceneStatus = ""
+                    val named = rooms.count { !it.second.startsWith("Rum ") }
+                    sceneStatus = "Fandt ${rooms.size} rum på " + dev.name + ", $named med navn." +
+                        if (named < rooms.size) " Mangler navne? Tryk ÅBN APPEN og derefter OPDATÉR STØVSUGERE OG RUM." else ""
                     build()
                     if (rooms.isEmpty()) {
-                        sceneStatus = "Ingen rum fundet. Støvsugeren skal have et gemt kort med rum."
+                        sceneStatus = "Ingen rum fundet på " + dev.name + ". Støvsugeren skal have et gemt kort med rum og være online."
                         build()
                     } else {
-                        Ui.pickMulti(this, "Vælg ét eller flere rum", rooms.map { it.second }) { sel ->
+                        Ui.pickMulti(this, "Vælg rum på " + dev.name, rooms.map { it.second }) { sel ->
                             Ui.pick(this, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                                 val times = t + 1
                                 val names = sel.joinToString(" + ") { rooms[it].second }
@@ -223,7 +275,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun save() {
         padSlots()
-        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count), cols, magnify))
+        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count), cols, magnify, title, showTitle))
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()

@@ -80,6 +80,15 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        val refresh = Ui.button(this, "OPDATÉR STØVSUGERE OG RUM")
+        refresh.setOnClickListener {
+            Fb.tap(this)
+            say("Henter...")
+            Thread {
+                try { val t = Rr.refreshHome(p); say("Opdateret: $t") }
+                catch (ex: Exception) { say("Fejl: " + (ex.message ?: "ukendt")) }
+            }.start()
+        }
         val voice = Ui.button(this, "🎤 TALESTYRING")
         voice.setOnClickListener { Fb.tap(this); startActivity(android.content.Intent(this, VoiceSettingsActivity::class.java)) }
         root.addView(Ui.title(this, "Roborock"))
@@ -88,6 +97,7 @@ class MainActivity : Activity() {
         root.addView(send)
         root.addView(Ui.label(this, "Kode")); root.addView(code)
         root.addView(login)
+        root.addView(refresh)
         root.addView(test)
         root.addView(speak)
         root.addView(fb)

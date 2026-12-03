@@ -205,8 +205,45 @@ object Rr {
             roomNames.put(o.opt("id").toString(), o.optString("name", ""))
         }
         p.edit().putString("u", u).putString("s", s).putString("h", h).putString("k", kk)
-            .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).putString("rooms", roomNames.toString()).apply()
+            .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).putString("rooms", roomNames.toString()).putString("homeid", homeId).apply()
         return names.joinToString(", ")
+    }
+
+    /** Hent støvsugere og rumnavne igen uden ny kode (kræver, at der er logget ind én gang med denne version). */
+    fun refreshHome(p: SharedPreferences): String {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val h = p.getString("h", "") ?: ""
+        val api = p.getString("api", "") ?: ""
+        val homeId = p.getString("homeid", "") ?: ""
+        if (api.isEmpty() || homeId.isEmpty()) throw Exception("Log ind igen én gang (send kode og log ind). Bagefter kan du opdatere her.")
+        var result: JSONObject? = null
+        for (prefix in listOf("/v3", "/v2", "")) {
+            val path = "$prefix/user/homes/$homeId"
+            try {
+                val r = http("GET", api + path, mapOf("Authorization" to hawk(u, s, h, path)))
+                if (r.optBoolean("success")) { result = r.optJSONObject("result"); break }
+            } catch (_: Exception) {}
+        }
+        if (result == null) throw Exception("Kunne ikke hente dine enheder")
+        val arr = JSONArray()
+        val names = ArrayList<String>()
+        for (key in listOf("devices", "receivedDevices")) {
+            val a = result.optJSONArray(key) ?: JSONArray()
+            for (i in 0 until a.length()) {
+                val d = a.getJSONObject(i)
+                arr.put(JSONObject().put("duid", d.getString("duid")).put("name", d.optString("name", "Roborock")).put("localKey", d.getString("localKey")))
+                names.add(d.optString("name", "Roborock"))
+            }
+        }
+        val roomNames = JSONObject()
+        val ra = result.optJSONArray("rooms") ?: JSONArray()
+        for (i in 0 until ra.length()) {
+            val o = ra.optJSONObject(i) ?: continue
+            roomNames.put(o.opt("id").toString(), o.optString("name", ""))
+        }
+        p.edit().putString("devices", arr.toString()).putString("rooms", roomNames.toString()).apply()
+        return names.joinToString(", ") + " (" + roomNames.length() + " rumnavne hentet)"
     }
 
     class Dev(val duid: String, val name: String, val localKey: String)

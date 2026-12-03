@@ -13,7 +13,7 @@ object Cfg {
         0xFFFFFFFF.toInt(), 0xFFFF80AB.toInt(), 0xFFE040FB.toInt(),
         0xFFFF3D3D.toInt(), 0xFF448AFF.toInt(), 0xFFC6FF00.toInt()
     )
-    class W(val duid: String, val slots: List<Slot>, val cols: Int = 2, val magnify: Boolean = false)
+    class W(val duid: String, val slots: List<Slot>, val cols: Int = 2, val magnify: Boolean = false, val title: String = "", val showTitle: Boolean = false)
 
     const val BASIC_COUNT = 6
     const val ROWS = 12
@@ -65,14 +65,14 @@ object Cfg {
                 val x = a.getJSONObject(i)
                 list.add(Slot(x.getString("l"), x.getString("k"), x.getString("v"), x.optInt("c", 0).coerceIn(0, COLOR_NAMES.size - 1)))
             }
-            W(o.getString("duid"), list, o.optInt("cols", 2).coerceIn(1, 4), o.optBoolean("mag", false))
+            W(o.getString("duid"), list, o.optInt("cols", 2).coerceIn(1, 4), o.optBoolean("mag", false), o.optString("title", ""), o.optBoolean("showTitle", false))
         } catch (e: Exception) { null }
     }
 
     fun save(p: SharedPreferences, id: Int, w: W) {
         val a = JSONArray()
         w.slots.forEach { a.put(JSONObject().put("l", it.label).put("k", it.kind).put("v", it.value).put("c", it.color)) }
-        p.edit().putString("w_$id", JSONObject().put("duid", w.duid).put("slots", a).put("cols", w.cols).put("mag", w.magnify).toString()).apply()
+        p.edit().putString("w_$id", JSONObject().put("duid", w.duid).put("slots", a).put("cols", w.cols).put("mag", w.magnify).put("title", w.title).put("showTitle", w.showTitle).toString()).apply()
     }
 
     fun remove(p: SharedPreferences, id: Int) { p.edit().remove("w_$id").apply() }

@@ -164,7 +164,14 @@ class ResultActivity : Activity() {
         msg.visibility = android.view.View.GONE
         frame.setStroke(10, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
         val h = (resources.displayMetrics.heightPixels * 0.40).toInt()
-        val big = Ui.button(this, slot.label, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)], h, 140).apply {
+        val colorValue = Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)]
+        val big = Ui.button(this, slot.label, colorValue, h, 140).apply {
+            val dm = resources.displayMetrics
+            val fit = TextFit.fit(slot.label, dm.widthPixels - 180f - 48f, h - 40f, dm.scaledDensity, 12, 120)
+            setAutoSizeTextTypeWithDefaults(android.widget.TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+            text = fit.text
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fit.sp)
+            maxLines = 8
             setOnClickListener {
                 // Ignorér et hurtigt dobbelttryk, så man ikke starter ved et uheld
                 if (System.currentTimeMillis() - shownAt < 700) return@setOnClickListener
