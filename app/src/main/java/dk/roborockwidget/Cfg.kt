@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object Cfg {
-    class Slot(val label: String, val kind: String, val value: String, val color: Int = 0)
+    class Slot(val label: String, val kind: String, val value: String, val color: Int = 0, val size: Int = 0)
 
     val COLOR_NAMES = listOf("Gul", "Cyan", "Grøn", "Orange", "Hvid", "Lyserød", "Lilla", "Rød", "Blå", "Lime")
     val COLOR_VALUES = intArrayOf(
@@ -13,7 +13,11 @@ object Cfg {
         0xFFFFFFFF.toInt(), 0xFFFF80AB.toInt(), 0xFFE040FB.toInt(),
         0xFFFF3D3D.toInt(), 0xFF448AFF.toInt(), 0xFFC6FF00.toInt()
     )
-    class W(val duid: String, val slots: List<Slot>, val cols: Int = 2, val magnify: Boolean = false, val title: String = "", val showTitle: Boolean = false)
+    class W(val duid: String, val slots: List<Slot>, val cols: Int = 2, val magnify: Boolean = false, val title: String = "", val showTitle: Boolean = false, val textSize: Int = 0)
+
+    val SIZE_NAMES = listOf("Meget lille (14)", "Lille (18)", "Mellem (24)", "Stor (32)", "Større (40)", "Meget stor (52)", "Enorm (64)")
+    val SIZE_VALUES = intArrayOf(14, 18, 24, 32, 40, 52, 64)
+    fun sizeName(v: Int): String = SIZE_VALUES.indexOf(v).let { if (it >= 0) SIZE_NAMES[it] else "$v" }
 
     const val BASIC_COUNT = 6
     const val ROWS = 12
@@ -63,16 +67,16 @@ object Cfg {
             val list = ArrayList<Slot>()
             for (i in 0 until a.length()) {
                 val x = a.getJSONObject(i)
-                list.add(Slot(x.getString("l"), x.getString("k"), x.getString("v"), x.optInt("c", 0).coerceIn(0, COLOR_NAMES.size - 1)))
+                list.add(Slot(x.getString("l"), x.getString("k"), x.getString("v"), x.optInt("c", 0).coerceIn(0, COLOR_NAMES.size - 1), x.optInt("z", 0)))
             }
-            W(o.getString("duid"), list, o.optInt("cols", 2).coerceIn(1, 4), o.optBoolean("mag", false), o.optString("title", ""), o.optBoolean("showTitle", false))
+            W(o.getString("duid"), list, o.optInt("cols", 2).coerceIn(1, 4), o.optBoolean("mag", false), o.optString("title", ""), o.optBoolean("showTitle", false), o.optInt("tsz", 0))
         } catch (e: Exception) { null }
     }
 
     fun save(p: SharedPreferences, id: Int, w: W) {
         val a = JSONArray()
-        w.slots.forEach { a.put(JSONObject().put("l", it.label).put("k", it.kind).put("v", it.value).put("c", it.color)) }
-        p.edit().putString("w_$id", JSONObject().put("duid", w.duid).put("slots", a).put("cols", w.cols).put("mag", w.magnify).put("title", w.title).put("showTitle", w.showTitle).toString()).apply()
+        w.slots.forEach { a.put(JSONObject().put("l", it.label).put("k", it.kind).put("v", it.value).put("c", it.color).put("z", it.size)) }
+        p.edit().putString("w_$id", JSONObject().put("duid", w.duid).put("slots", a).put("cols", w.cols).put("mag", w.magnify).put("title", w.title).put("showTitle", w.showTitle).put("tsz", w.textSize).toString()).apply()
     }
 
     fun remove(p: SharedPreferences, id: Int) { p.edit().remove("w_$id").apply() }

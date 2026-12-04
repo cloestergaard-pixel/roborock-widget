@@ -167,7 +167,7 @@ class ResultActivity : Activity() {
         val colorValue = Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)]
         val big = Ui.button(this, slot.label, colorValue, h, 140).apply {
             val dm = resources.displayMetrics
-            val fit = TextFit.fit(slot.label, dm.widthPixels - 180f - 48f, h - 40f, dm.scaledDensity, 12, 120)
+            val fit = TextFit.fit(slot.label, dm.widthPixels - 180f - 48f, h - 40f, dm.scaledDensity, Rr.roomNameList(p), 0, 12, 120)
             setAutoSizeTextTypeWithDefaults(android.widget.TextView.AUTO_SIZE_TEXT_TYPE_NONE)
             text = fit.text
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fit.sp)

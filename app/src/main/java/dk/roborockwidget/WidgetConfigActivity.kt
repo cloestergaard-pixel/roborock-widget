@@ -20,6 +20,7 @@ class WidgetConfigActivity : Activity() {
     private var magnify = false
     private var title = ""
     private var showTitle = false
+    private var textSize = 0
     private var slots: MutableList<Cfg.Slot> = Cfg.defaults().toMutableList()
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
@@ -62,6 +63,7 @@ class WidgetConfigActivity : Activity() {
         magnify = w.magnify
         title = w.title
         showTitle = w.showTitle
+        textSize = w.textSize
         count = w.slots.size.coerceIn(1, Cfg.maxButtons(cols))
         slots = w.slots.toMutableList()
         padSlots()
@@ -137,6 +139,13 @@ class WidgetConfigActivity : Activity() {
                     Ui.askText(this, "Overskrift", "fx Robot støvsuger", title) { t -> title = t; build() }
                 })
             }
+            root.addView(Ui.label(this, "Tekststørrelse"))
+            root.addView(choice(if (textSize > 0) Cfg.sizeName(textSize) else "Automatisk") {
+                Ui.pick(this, "Tekststørrelse (alle knapper)", listOf("Automatisk") + Cfg.SIZE_NAMES) { z ->
+                    textSize = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
+                    build()
+                }
+            })
             root.addView(Ui.label(this, "Kolonner"))
             root.addView(choice("$cols") {
                 Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
@@ -170,10 +179,17 @@ class WidgetConfigActivity : Activity() {
                 root.addView(choice("Tekst: " + slots[i].label, Color.WHITE) { editLabel(i) })
                 root.addView(choice("Farve: " + Cfg.COLOR_NAMES[slots[i].color]) {
                     Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
-                        slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c)
+                        slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, c, slots[i].size)
                         build()
                     }
                 }.apply { setBackgroundColor(Cfg.COLOR_VALUES[slots[i].color]) })
+                root.addView(choice("Tekststørrelse: " + if (slots[i].size > 0) Cfg.sizeName(slots[i].size) else "følger widgetten", Color.WHITE) {
+                    Ui.pick(this, "Tekststørrelse på knap ${i + 1}", listOf("Følger widgetten") + Cfg.SIZE_NAMES) { z ->
+                        val v = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
+                        slots[i] = Cfg.Slot(slots[i].label, slots[i].kind, slots[i].value, slots[i].color, v)
+                        build()
+                    }
+                })
             }
         }
         root.addView(Ui.body(this, sceneStatus).apply { textSize = 20f; setPadding(0, 30, 0, 0) })
@@ -202,7 +218,7 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun setSlot(i: Int, s: Cfg.Slot) {
-        slots[i] = Cfg.Slot(s.label, s.kind, s.value, slots[i].color)
+        slots[i] = Cfg.Slot(s.label, s.kind, s.value, slots[i].color, slots[i].size)
         build()
     }
 
@@ -224,7 +240,10 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun editLabel(i: Int) {
-        val input = Ui.input(this, "Tekst på knappen", InputType.TYPE_CLASS_TEXT)
+        val input = Ui.input(this, "Tekst på knappen (Enter = ny linje)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        input.setSingleLine(false)
+        input.minLines = 2
+        input.maxLines = 5
         input.setText(slots[i].label)
         input.setSelection(input.text.length)
         val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
@@ -234,7 +253,7 @@ class WidgetConfigActivity : Activity() {
             .setPositiveButton("GEM") { _, _ ->
                 val t = input.text.toString().trim()
                 if (t.isNotEmpty()) {
-                    slots[i] = Cfg.Slot(t, slots[i].kind, slots[i].value, slots[i].color)
+                    slots[i] = Cfg.Slot(t, slots[i].kind, slots[i].value, slots[i].color, slots[i].size)
                     build()
                 }
             }
@@ -261,8 +280,8 @@ class WidgetConfigActivity : Activity() {
                         Ui.pickMulti(this, "Vælg rum på " + dev.name, rooms.map { it.second }) { sel ->
                             Ui.pick(this, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                                 val times = t + 1
-                                val names = sel.joinToString(" + ") { rooms[it].second }
-                                setSlot(i, Cfg.Slot("$names ×$times", "cmd", Cfg.roomSpec(sel.map { rooms[it].first }, times)))
+                                val names = sel.joinToString("\n") { rooms[it].second }
+                                setSlot(i, Cfg.Slot("$names\n×$times", "cmd", Cfg.roomSpec(sel.map { rooms[it].first }, times)))
                             }
                         }
                     }
@@ -275,7 +294,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun save() {
         padSlots()
-        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count), cols, magnify, title, showTitle))
+        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, slots.take(count), cols, magnify, title, showTitle, textSize))
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()

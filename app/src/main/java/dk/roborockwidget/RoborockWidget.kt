@@ -110,6 +110,7 @@ class RoborockWidget : AppWidgetProvider() {
             val cellW = ((wdp - 12) * d) / cols - 16 * d
             val cellH = ((hdp - 12 - titleDp) * d) / rows - 16 * d
 
+            val protect = Rr.roomNameList(p)
             val v = RemoteViews(ctx.packageName, R.layout.widget)
             if (w.showTitle) {
                 val t = w.title.ifBlank { Rr.devices(p).firstOrNull { it.duid == w.duid }?.name ?: "Robot støvsuger" }
@@ -126,11 +127,12 @@ class RoborockWidget : AppWidgetProvider() {
                 while (k < cols && i < n) {
                     val s = w.slots[i]
                     val b = RemoteViews(ctx.packageName, R.layout.btn)
-                    val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, dm.scaledDensity)
+                    val fixed = if (s.size > 0) s.size else w.textSize
+                    val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, dm.scaledDensity, protect, fixed)
                     b.setTextViewText(R.id.b, fit.text)
                     b.setTextViewTextSize(R.id.b, TypedValue.COMPLEX_UNIT_SP, fit.sp)
                     b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
-                    b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label)
+                    b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label.replace("\n", " "))
                     val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         .setData(Uri.parse("rr://widget/$id/$i")).putExtra("id", id).putExtra("idx", i)
                     b.setOnClickPendingIntent(

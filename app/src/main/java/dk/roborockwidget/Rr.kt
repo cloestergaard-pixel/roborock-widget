@@ -214,6 +214,14 @@ object Rr {
         return names.joinToString(", ")
     }
 
+    /** Alle kendte rumnavne (bruges til at holde et rumnavn samlet på én linje). */
+    fun roomNameList(p: SharedPreferences): List<String> {
+        return try {
+            val o = JSONObject(p.getString("rooms", "{}") ?: "{}")
+            o.keys().asSequence().map { o.optString(it, "") }.filter { it.isNotBlank() }.distinct().toList()
+        } catch (_: Exception) { emptyList() }
+    }
+
     /** Flet rumnavne ind i de gemte (id -> navn). Understøtter både "id" og "roomId". */
     private fun mergeRoomNames(p: SharedPreferences, arr: JSONArray): Int {
         val names = try { JSONObject(p.getString("rooms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }

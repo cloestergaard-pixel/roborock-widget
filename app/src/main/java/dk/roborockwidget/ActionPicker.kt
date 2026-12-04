@@ -42,8 +42,8 @@ object ActionPicker {
                     Ui.pickMulti(act, "Vælg ét eller flere rum", res.map { it.second }) { sel ->
                         Ui.pick(act, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
                             val times = t + 1
-                            val names = sel.joinToString(" + ") { res[it].second }
-                            onDone(Cfg.Slot("$names ×$times", "cmd", Cfg.roomSpec(sel.map { res[it].first }, times)))
+                            val names = sel.joinToString("\n") { res[it].second }
+                            onDone(Cfg.Slot("$names\n×$times", "cmd", Cfg.roomSpec(sel.map { res[it].first }, times)))
                         }
                     }
                 }

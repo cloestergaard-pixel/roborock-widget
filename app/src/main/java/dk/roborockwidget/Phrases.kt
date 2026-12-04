@@ -29,10 +29,11 @@ object Phrases {
         if (slot.kind == "scene") return "Starter rutinen " + clean(slot.label)
         MAP[slot.value]?.let { return it }
         if (slot.value.startsWith("app_segment_clean")) {
-            val m = Regex("^(.*) ×(\\d)$").find(slot.label)
+            val m = Regex("^(.*?)\\s*×(\\d)\\s*$", RegexOption.DOT_MATCHES_ALL).find(slot.label)
             if (m != null) {
                 val n = m.groupValues[2].toInt()
-                return "Rengør " + m.groupValues[1].replace(" + ", " og ") + ", " + n + (if (n == 1) " gang" else " gange")
+                val names = m.groupValues[1].replace("\n", " og ").replace(" + ", " og ").trim()
+                return "Rengør " + names + ", " + n + (if (n == 1) " gang" else " gange")
             }
             return "Rengør " + clean(slot.label)
         }
