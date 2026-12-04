@@ -95,4 +95,14 @@ object Ui {
             }
             .setNegativeButton("ANNULLER", null).show()
     }
+
+    fun askText(act: Activity, title: String, hint: String, prefill: String, onOk: (String) -> Unit) {
+        val input = input(act, hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        input.setText(prefill)
+        input.setSelection(input.text.length)
+        val box = LinearLayout(act).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
+        AlertDialog.Builder(act).setTitle(title).setView(box)
+            .setPositiveButton("OK") { _, _ -> val t = input.text.toString().trim(); if (t.isNotEmpty()) onOk(t) }
+            .setNegativeButton("ANNULLER", null).show()
+    }
 }

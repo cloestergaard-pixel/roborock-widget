@@ -16,7 +16,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - run: gradle assembleDebug
+      - name: Build
+        run: |
+          gradle assembleDebug --console=plain > build.log 2>&1 || { grep -E '^e: |error: |AAPT|What went wrong' -A2 build.log | head -60 | sed 's/^/::error::/'; exit 1; }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
