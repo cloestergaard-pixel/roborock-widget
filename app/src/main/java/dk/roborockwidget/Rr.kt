@@ -188,14 +188,18 @@ object Rr {
         val all = ArrayList<JSONObject>()
         for (key in listOf("devices", "receivedDevices")) {
             val arr = result.optJSONArray(key) ?: JSONArray()
-            for (i in 0 until arr.length()) all.add(arr.getJSONObject(i))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                o.put("_shared", key == "receivedDevices")
+                all.add(o)
+            }
         }
         if (all.isEmpty()) throw Exception("Ingen støvsuger fundet på kontoen")
         val arr = JSONArray()
         val names = ArrayList<String>()
         for (d in all) {
             arr.put(JSONObject().put("duid", d.getString("duid")).put("name", d.optString("name", "Roborock"))
-                .put("localKey", d.getString("localKey")))
+                .put("localKey", d.getString("localKey")).put("shared", d.optBoolean("_shared", false)))
             names.add(d.optString("name", "Roborock"))
         }
         val roomNames = JSONObject()
@@ -206,8 +210,46 @@ object Rr {
         }
         p.edit().putString("u", u).putString("s", s).putString("h", h).putString("k", kk)
             .putString("mqtt", mqtt).putString("api", api).putString("devices", arr.toString()).putString("rooms", roomNames.toString()).putString("homeid", homeId).apply()
+        try { refreshRoomNames(p, all[0].getString("duid")) } catch (_: Exception) {}
         return names.joinToString(", ")
     }
+
+    /** Flet rumnavne ind i de gemte (id -> navn). Understøtter både "id" og "roomId". */
+    private fun mergeRoomNames(p: SharedPreferences, arr: JSONArray): Int {
+        val names = try { JSONObject(p.getString("rooms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        var added = 0
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.opt("id") ?: o.opt("roomId") ?: continue
+            val name = o.optString("name", "")
+            if (name.isNotBlank()) { names.put(id.toString(), name); added++ }
+        }
+        p.edit().putString("rooms", names.toString()).apply()
+        return added
+    }
+
+    /**
+     * Hent den aktuelle rumliste fra Roborock-kontoen. Listen i hjemmedata kan være forældet,
+     * så nye eller omdøbte rum (fx "Lille stue") findes først her.
+     */
+    fun refreshRoomNames(p: SharedPreferences, duid: String): Int {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val h = p.getString("h", "") ?: ""
+        val api = p.getString("api", "") ?: ""
+        if (api.isEmpty()) throw Exception("Log ind igen i appen")
+        val shared = devices(p).firstOrNull { it.duid == duid }?.shared == true
+        val homeId = p.getString("homeid", "") ?: ""
+        val path = if (shared) "/user/deviceshare/query/$duid/rooms" else {
+            if (homeId.isEmpty()) throw Exception("Log ind igen én gang for at hente alle rumnavne")
+            "/user/homes/$homeId/rooms"
+        }
+        val r = http("GET", api + path, mapOf("Authorization" to hawk(u, s, h, path)))
+        if (!r.optBoolean("success")) throw Exception("Kunne ikke hente rumnavne")
+        return mergeRoomNames(p, r.optJSONArray("result") ?: JSONArray())
+    }
+
+    private fun Dev0(arr: JSONArray): String? = if (arr.length() > 0) arr.getJSONObject(0).optString("duid") else null
 
     /** Hent støvsugere og rumnavne igen uden ny kode (kræver, at der er logget ind én gang med denne version). */
     fun refreshHome(p: SharedPreferences): String {
@@ -232,7 +274,7 @@ object Rr {
             val a = result.optJSONArray(key) ?: JSONArray()
             for (i in 0 until a.length()) {
                 val d = a.getJSONObject(i)
-                arr.put(JSONObject().put("duid", d.getString("duid")).put("name", d.optString("name", "Roborock")).put("localKey", d.getString("localKey")))
+                arr.put(JSONObject().put("duid", d.getString("duid")).put("name", d.optString("name", "Roborock")).put("localKey", d.getString("localKey")).put("shared", key == "receivedDevices"))
                 names.add(d.optString("name", "Roborock"))
             }
         }
@@ -243,10 +285,16 @@ object Rr {
             roomNames.put(o.opt("id").toString(), o.optString("name", ""))
         }
         p.edit().putString("devices", arr.toString()).putString("rooms", roomNames.toString()).apply()
-        return names.joinToString(", ") + " (" + roomNames.length() + " rumnavne hentet)"
+        var extra = 0
+        try {
+            val first = Dev0(arr)
+            if (first != null) extra = refreshRoomNames(p, first)
+        } catch (_: Exception) {}
+        val total = try { JSONObject(p.getString("rooms", "{}") ?: "{}").length() } catch (_: Exception) { roomNames.length() }
+        return names.joinToString(", ") + " ($total rumnavne hentet)"
     }
 
-    class Dev(val duid: String, val name: String, val localKey: String)
+    class Dev(val duid: String, val name: String, val localKey: String, val shared: Boolean = false)
 
     fun devices(p: SharedPreferences): List<Dev> {
         val out = ArrayList<Dev>()
@@ -254,7 +302,7 @@ object Rr {
             val arr = JSONArray(p.getString("devices", "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Dev(o.getString("duid"), o.optString("name", "Roborock"), o.getString("localKey")))
+                out.add(Dev(o.getString("duid"), o.optString("name", "Roborock"), o.getString("localKey"), o.optBoolean("shared", false)))
             }
         } catch (_: Exception) {}
         return out
@@ -434,13 +482,23 @@ object Rr {
     fun rooms(p: SharedPreferences, duid: String): List<Pair<Int, String>> {
         val r = exchange(p, duid, "get_room_mapping", JSONArray(), 8) ?: throw Exception("Intet svar fra støvsugeren")
         val res = r.optJSONArray("result") ?: JSONArray()
-        val names = try { JSONObject(p.getString("rooms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        fun names(): JSONObject = try { JSONObject(p.getString("rooms", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        var known = names()
+        // Mangler der navne til nogle af rummene, hentes den aktuelle rumliste fra kontoen
+        var missing = false
+        for (i in 0 until res.length()) {
+            val e = res.optJSONArray(i) ?: continue
+            if (known.optString(e.opt(1)?.toString() ?: "", "").isEmpty()) missing = true
+        }
+        if (missing) {
+            try { refreshRoomNames(p, duid); known = names() } catch (_: Exception) {}
+        }
         val out = ArrayList<Pair<Int, String>>()
         for (i in 0 until res.length()) {
             val e = res.optJSONArray(i) ?: continue
             val seg = e.optInt(0, -1)
             if (seg < 0) continue
-            val name = names.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
+            val name = known.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
             out.add(Pair(seg, name))
         }
         return out
