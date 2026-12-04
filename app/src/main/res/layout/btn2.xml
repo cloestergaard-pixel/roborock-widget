@@ -7,12 +7,13 @@
     android:layout_margin="4dp"
     android:background="@drawable/btn"
     android:gravity="center"
+    android:includeFontPadding="false"
     android:maxLines="2"
     android:padding="4dp"
     android:text="-"
     android:textColor="#000000"
     android:textStyle="bold"
     android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp"
+    android:autoSizeMinTextSize="8sp"
     android:autoSizeMaxTextSize="90sp"
-    android:autoSizeStepGranularity="2sp" />
+    android:autoSizeStepGranularity="1sp" />

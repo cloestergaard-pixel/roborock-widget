@@ -81,6 +81,10 @@ class RoborockWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION = "dk.roborockwidget.CMD"
+        private val LINE_LAYOUTS = intArrayOf(
+            R.layout.btn1, R.layout.btn2, R.layout.btn3, R.layout.btn4,
+            R.layout.btn5, R.layout.btn6, R.layout.btn7, R.layout.btn8
+        )
         private val COLOR_RES = intArrayOf(
             R.drawable.btn, R.drawable.btn_cyan, R.drawable.btn_green, R.drawable.btn_orange,
             R.drawable.btn_white, R.drawable.btn_pink, R.drawable.btn_purple,
@@ -126,11 +130,14 @@ class RoborockWidget : AppWidgetProvider() {
                 var k = 0
                 while (k < cols && i < n) {
                     val s = w.slots[i]
-                    val b = RemoteViews(ctx.packageName, R.layout.btn)
                     val fixed = if (s.size > 0) s.size else w.textSize
                     val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, dm.scaledDensity, protect, fixed)
+                    // Linjerne er lavet ud fra hele ord. Antal linjer låses i layoutet, så knappen
+                    // selv kan skalere teksten, når widgetten gøres større eller mindre, uden at ord deles.
+                    val lineCount = fit.text.split("\n").size.coerceIn(1, 8)
+                    val b = RemoteViews(ctx.packageName, if (fixed > 0) R.layout.btn_fixed else LINE_LAYOUTS[lineCount - 1])
                     b.setTextViewText(R.id.b, fit.text)
-                    b.setTextViewTextSize(R.id.b, TypedValue.COMPLEX_UNIT_SP, fit.sp)
+                    if (fixed > 0) b.setTextViewTextSize(R.id.b, TypedValue.COMPLEX_UNIT_SP, fit.sp)
                     b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
                     b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label.replace("\n", " "))
                     val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
