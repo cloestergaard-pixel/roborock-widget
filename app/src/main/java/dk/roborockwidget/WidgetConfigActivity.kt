@@ -262,34 +262,7 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun pickRoom(i: Int) {
-        val dev = devs[devIdx]
-        sceneStatus = "Henter rum fra " + dev.name + " (kan tage lidt tid)..."
-        build()
-        Thread {
-            try {
-                val rooms = Rr.rooms(p, dev.duid)
-                runOnUiThread {
-                    val named = rooms.count { !it.second.startsWith("Rum ") }
-                    sceneStatus = "Fandt ${rooms.size} rum på " + dev.name + ", $named med navn." +
-                        if (named < rooms.size) " Mangler navne? Tryk ÅBN APPEN og derefter OPDATÉR STØVSUGERE OG RUM." else ""
-                    build()
-                    if (rooms.isEmpty()) {
-                        sceneStatus = "Ingen rum fundet på " + dev.name + ". Støvsugeren skal have et gemt kort med rum og være online."
-                        build()
-                    } else {
-                        Ui.pickMulti(this, "Vælg rum på " + dev.name, rooms.map { it.second }) { sel ->
-                            Ui.pick(this, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
-                                val times = t + 1
-                                val names = sel.joinToString("\n") { rooms[it].second }
-                                setSlot(i, Cfg.Slot("$names\n×$times", "cmd", Cfg.roomSpec(sel.map { rooms[it].first }, times)))
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread { sceneStatus = "Rum: " + (e.message ?: "fejl"); build() }
-            }
-        }.start()
+        RoomSetup.run(this, p, devs[devIdx]) { slot -> setSlot(i, slot) }
     }
 
     private fun save() {

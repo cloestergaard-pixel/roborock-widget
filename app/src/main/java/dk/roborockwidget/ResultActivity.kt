@@ -22,7 +22,7 @@ import java.util.Locale
 
 /** Viser knappen forstørret (lup), resultatet og siger tilbagemeldinger højt. */
 class ResultActivity : Activity() {
-    private enum class St { MAG, SENDING, RESULT }
+    private enum class St { MAG, SENDING, RESULT, ASK }
 
     private val handler = Handler(Looper.getMainLooper())
     private var closer: Runnable? = null
@@ -197,6 +197,7 @@ class ResultActivity : Activity() {
             finish()
             return
         }
+        if (slot.kind == "room") { handleRoom(slot, duid); return }
         state = St.SENDING
         frame.setStroke(10, Ui.YELLOW)
         title.text = slot.label
@@ -216,8 +217,112 @@ class ResultActivity : Activity() {
                 msg.text = res
                 announce(slot.label + ". " + res)
                 if (bad || slot.value == "get_status") say(res, false)
+                else if (slot.value.startsWith("cycle_")) say(res.replace(Regex("[■□]"), "").replace(": \n", ", ").replace("\n", ", "), false)
                 scheduleClose(if (bad) 9000 else 6000)
             }
         }.start()
+    }
+
+    // ---------- rumknapper ----------
+    private fun handleRoom(slot: Cfg.Slot, duid: String) {
+        val sp = RoomSpec.parse(slot.value)
+        if (sp == null) { showResult(slot.label, "Fejl: ugyldig rumknap. Vælg rummet igen i widgettens indstillinger.", true); return }
+        if (sp.ask) askPanel(slot, sp, duid) else runRoom(slot, sp, sp.mode, duid)
+    }
+
+    private fun roomTitle(sp: RoomSpec.S) = sp.names.joinToString(", ") + " ×" + sp.times
+
+    private fun askPanel(slot: Cfg.Slot, sp: RoomSpec.S, duid: String) {
+        state = St.ASK
+        buttons.removeAllViews()
+        msg.visibility = android.view.View.VISIBLE
+        frame.setStroke(10, Ui.YELLOW)
+        title.text = roomTitle(sp)
+        msg.text = "Hvad skal den gøre?"
+        val t = "Hvad skal støvsugeren gøre i " + sp.names.joinToString(" og ") + "? Støvsug, mop eller begge."
+        announce(t); say(t, true)
+        fun b(text: String, color: Int, click: () -> Unit) = buttons.addView(Ui.button(this, text, color, 190).apply {
+            setOnClickListener { Fb.tap(this@ResultActivity); click() }
+        })
+        b("STØVSUG", Ui.YELLOW) { runRoom(slot, sp, "vac", duid) }
+        b("MOP", 0xFF448AFF.toInt()) { runRoom(slot, sp, "mop", duid) }
+        b("BEGGE", Ui.GREEN) { bothPanel(slot, sp, duid) }
+        b("✖ ANNULLER", Color.WHITE) { finish() }
+    }
+
+    private fun bothPanel(slot: Cfg.Slot, sp: RoomSpec.S, duid: String) {
+        buttons.removeAllViews()
+        msg.text = "Samtidig eller efter hinanden?"
+        val t = "Samtidig, eller efter hinanden?"
+        announce(t); say(t, true)
+        fun b(text: String, color: Int, click: () -> Unit) = buttons.addView(Ui.button(this, text, color, 190).apply {
+            setOnClickListener { Fb.tap(this@ResultActivity); click() }
+        })
+        b("SAMTIDIG", Ui.GREEN) { runRoom(slot, sp, "both", duid) }
+        b("EFTER HINANDEN (støvsug først, så mop)", Ui.ORANGE) { runRoom(slot, sp, "seq", duid) }
+        b("← TILBAGE", Color.WHITE) { askPanel(slot, sp, duid) }
+    }
+
+    private fun showResult(t: String, text: String, bad: Boolean) {
+        buttons.removeAllViews()
+        msg.visibility = android.view.View.VISIBLE
+        state = St.RESULT
+        title.text = t
+        msg.text = text
+        frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
+        announce("$t. $text")
+        if (bad) say(text, false)
+        scheduleClose(if (bad) 9000 else 7000)
+    }
+
+    private fun runRoom(slot: Cfg.Slot, sp: RoomSpec.S, mode: String, duid: String) {
+        buttons.removeAllViews()
+        state = St.SENDING
+        msg.visibility = android.view.View.VISIBLE
+        frame.setStroke(10, Ui.YELLOW)
+        title.text = roomTitle(sp)
+        val phrase = "Rengør " + sp.names.joinToString(" og ") + ", " + sp.times + (if (sp.times == 1) " gang" else " gange") +
+            ", " + RoomSpec.modeWord(mode).replace("+", " og ")
+        msg.text = "$phrase..."
+        announce(phrase); say(phrase, true)
+        val my = ++gen
+        Thread {
+            val res = try {
+                when (mode) {
+                    "vac" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, sp.fan, 200)
+                    "mop" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, 105, if (sp.water > 0) sp.water else 202)
+                    "both" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, sp.fan, if (sp.water > 0) sp.water else 202)
+                    else -> {
+                        runOnUiThread { startSequence(sp, duid) }
+                        "SEKVENS"
+                    }
+                }
+            } catch (e: Exception) { "Fejl: " + (e.message ?: "ingen forbindelse") }
+            runOnUiThread {
+                if (my != gen) return@runOnUiThread
+                if (res == "SEKVENS") {
+                    showResult("Støvsug, så mop", "Støvsuger først. Moppen starter af sig selv bagefter. Følg med i notifikationen.", false)
+                } else {
+                    showResult(roomTitle(sp), res, res.startsWith("Fejl") || res.startsWith("Åbn appen") || res.startsWith("Log ind"))
+                }
+            }
+        }.start()
+    }
+
+    private fun startSequence(sp: RoomSpec.S, duid: String) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9)
+            }
+            startForegroundService(
+                Intent(this, SequenceService::class.java)
+                    .putExtra("duid", duid).putExtra("ids", sp.ids.toIntArray()).putExtra("times", sp.times)
+                    .putExtra("fan", sp.fan).putExtra("water", if (sp.water > 0) sp.water else 202)
+                    .putExtra("names", sp.names.joinToString(", "))
+            )
+        } catch (e: Exception) {
+            showResult("Fejl", "Kunne ikke starte: " + (e.message ?: ""), true)
+        }
     }
 }

@@ -20,7 +20,7 @@ object ActionPicker {
                     val n = Cfg.ACTIONS.size
                     when {
                         w < n -> onDone(Cfg.Slot(Cfg.ACTIONS[w].second, "cmd", Cfg.ACTIONS[w].third))
-                        w == n -> pickRoom(act, p, duid, onDone)
+                        w == n -> RoomSetup.run(act, p, Rr.devices(p).first { it.duid == duid }, onDone)
                         else -> scenes[w - n - 1].let { onDone(Cfg.Slot(it.second, "scene", it.first.toString())) }
                     }
                 }

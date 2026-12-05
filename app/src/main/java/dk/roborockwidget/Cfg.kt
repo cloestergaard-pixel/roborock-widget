@@ -41,7 +41,9 @@ object Cfg {
         Triple("Vandmængde: Fra", "VAND FRA", "set_water_box_custom_mode|[200]"),
         Triple("Vandmængde: Lav", "VAND LAV", "set_water_box_custom_mode|[201]"),
         Triple("Vandmængde: Mellem", "VAND MELLEM", "set_water_box_custom_mode|[202]"),
-        Triple("Vandmængde: Høj", "VAND HØJ", "set_water_box_custom_mode|[203]")
+        Triple("Vandmængde: Høj", "VAND HØJ", "set_water_box_custom_mode|[203]"),
+        Triple("Skift sugestyrke ét trin (Stille, Balanceret, Turbo, Max)", "SUGESTYRKE", "cycle_fan"),
+        Triple("Skift vandmængde ét trin (Fra, Lav, Mellem, Høj)", "VANDMÆNGDE", "cycle_water")
     )
 
     fun defaults(): List<Slot> = listOf(

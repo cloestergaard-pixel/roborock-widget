@@ -16,6 +16,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -430,8 +431,8 @@ object Rr {
         return if (res != null && res.optString(0) == "ok") "OK" else "Svar: " + (res?.toString() ?: "?").take(60)
     }
 
-    /** Send en kommando til støvsugeren og vent kort på svaret. Returnerer svaret eller null. */
-    private fun exchange(p: SharedPreferences, duid: String, method: String, params: JSONArray, waitSec: Long): JSONObject? {
+    /** Send en eller flere kommandoer på samme forbindelse og vent på svar til hver. */
+    private fun exchangeSteps(p: SharedPreferences, duid: String, steps: List<Pair<String, JSONArray>>, waitSec: Long): List<JSONObject?> {
         val u = p.getString("u", "") ?: ""
         val s = p.getString("s", "") ?: ""
         val k = p.getString("k", "") ?: ""
@@ -444,11 +445,10 @@ object Rr {
         val pass = md5hex("$s:$k").substring(16)
         val inTopic = "rr/m/i/$u/$user/$duid"
         val outTopic = "rr/m/o/$u/$user/$duid"
-        val reqId = Random.nextInt(10000, 32768)
-        val reply = AtomicReference<JSONObject?>(null)
+        val replies = ConcurrentHashMap<Int, JSONObject>()
+        val latches = ConcurrentHashMap<Int, CountDownLatch>()
 
         val client = MqttClient(server, rnd(16), MemoryPersistence())
-        val got = CountDownLatch(1)
         try {
             val o = MqttConnectOptions()
             o.userName = user
@@ -461,25 +461,40 @@ object Rr {
                 override fun connectionLost(cause: Throwable?) {}
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val j = message?.payload?.let { decodeResponse(it, local) } ?: return
-                    if (j.optInt("id") == reqId) { reply.set(j); got.countDown() }
+                    val id = j.optInt("id")
+                    val l = latches[id] ?: return
+                    replies[id] = j
+                    l.countDown()
                 }
                 override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             })
             client.connect(o)
             client.subscribe(outTopic, 1)
-            val m = MqttMessage(buildMessage(method, params, local, reqId))
-            m.qos = 1
-            client.publish(inTopic, m)
-            got.await(waitSec, TimeUnit.SECONDS)
-            return reply.get()
+            val out = ArrayList<JSONObject?>()
+            for ((method, params) in steps) {
+                val reqId = Random.nextInt(10000, 32768)
+                val latch = CountDownLatch(1)
+                latches[reqId] = latch
+                val m = MqttMessage(buildMessage(method, params, local, reqId))
+                m.qos = 1
+                client.publish(inTopic, m)
+                latch.await(waitSec, TimeUnit.SECONDS)
+                out.add(replies[reqId])
+            }
+            return out
         } finally {
             try { client.disconnect() } catch (_: Exception) {}
             try { client.close() } catch (_: Exception) {}
         }
     }
 
+    private fun exchange(p: SharedPreferences, duid: String, method: String, params: JSONArray, waitSec: Long): JSONObject? =
+        exchangeSteps(p, duid, listOf(Pair(method, params)), waitSec)[0]
+
     /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
     fun command(p: SharedPreferences, duid: String, spec: String): String {
+        if (spec == "cycle_fan") return cycle(p, duid, true)
+        if (spec == "cycle_water") return cycle(p, duid, false)
         val method = spec.substringBefore('|')
         val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
         val r = exchange(p, duid, method, params, 5)
@@ -510,5 +525,48 @@ object Rr {
             out.add(Pair(seg, name))
         }
         return out
+    }
+
+    private fun segmentParams(ids: List<Int>, times: Int): JSONArray =
+        if (times <= 1) JSONArray(ids)
+        else JSONArray().put(JSONObject().put("segments", JSONArray(ids)).put("repeat", times))
+
+    /** Indstil sugestyrke og vandmængde (hvis angivet) og start rengøring af rummene. */
+    fun cleanRooms(p: SharedPreferences, duid: String, ids: List<Int>, times: Int, fan: Int, water: Int): String {
+        val steps = ArrayList<Pair<String, JSONArray>>()
+        if (fan > 0) steps.add(Pair("set_custom_mode", JSONArray().put(fan)))
+        if (water > 0) steps.add(Pair("set_water_box_custom_mode", JSONArray().put(water)))
+        steps.add(Pair("app_segment_clean", segmentParams(ids, times)))
+        val r = exchangeSteps(p, duid, steps, 5)
+        val last = r.last() ?: return "Sendt (intet svar)"
+        return describe("app_segment_clean", last)
+    }
+
+    /** Støvsugerens tilstand som tal (5 = rengør, 8 = lader, 12 = fejl osv.), eller -1. */
+    fun statusState(p: SharedPreferences, duid: String): Int {
+        val st = exchange(p, duid, "get_status", JSONArray(), 6)?.optJSONArray("result")?.optJSONObject(0)
+        return st?.optInt("state", -1) ?: -1
+    }
+
+    private val FAN_LEVELS = listOf(101, 102, 103, 104)
+    private val FAN_NAMES = listOf("Stille", "Balanceret", "Turbo", "Max")
+    private val WATER_LEVELS = listOf(200, 201, 202, 203)
+    private val WATER_NAMES = listOf("Fra", "Lav", "Mellem", "Høj")
+
+    /** Skift sugestyrke eller vandmængde ét trin og vis niveauet med bjælker. */
+    fun cycle(p: SharedPreferences, duid: String, fan: Boolean): String {
+        val st = exchange(p, duid, "get_status", JSONArray(), 6)?.optJSONArray("result")?.optJSONObject(0)
+            ?: throw Exception("Kunne ikke læse status")
+        val levels = if (fan) FAN_LEVELS else WATER_LEVELS
+        val cur = st.optInt(if (fan) "fan_power" else "water_box_mode", -1)
+        val next = (levels.indexOf(cur) + 1) % levels.size
+        val r = exchange(p, duid, if (fan) "set_custom_mode" else "set_water_box_custom_mode", JSONArray().put(levels[next]), 5)
+        val ok = r != null && describe("x", r) == "OK"
+        val total = if (fan) 4 else 3
+        val filled = if (fan) next + 1 else next
+        val bars = "■".repeat(filled) + "□".repeat(total - filled)
+        val name = (if (fan) FAN_NAMES else WATER_NAMES)[next]
+        return (if (fan) "Sugestyrke" else "Vandmængde") + ": " + bars + "\n" + name + " ($filled af $total)" +
+            if (ok) "" else "\n(intet svar fra støvsugeren)"
     }
 }

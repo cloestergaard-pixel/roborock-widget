@@ -19,13 +19,22 @@ object Phrases {
         "set_water_box_custom_mode|[200]" to "Vandmængde fra",
         "set_water_box_custom_mode|[201]" to "Vandmængde lav",
         "set_water_box_custom_mode|[202]" to "Vandmængde mellem",
-        "set_water_box_custom_mode|[203]" to "Vandmængde høj"
+        "set_water_box_custom_mode|[203]" to "Vandmængde høj",
+        "cycle_fan" to "Skifter sugestyrke",
+        "cycle_water" to "Skifter vandmængde"
     )
 
     private fun clean(s: String) = s.replace("×", " gange ").replace(Regex("\\s+"), " ").trim()
 
     fun spoken(slot: Cfg.Slot): String {
         if (slot.kind == "voice") return "Jeg lytter"
+        if (slot.kind == "room") {
+            val sp = RoomSpec.parse(slot.value)
+            if (sp != null) {
+                val what = if (sp.ask) "" else ", " + RoomSpec.modeWord(sp.mode).replace("+", " og ")
+                return "Rengør " + sp.names.joinToString(" og ") + ", " + sp.times + (if (sp.times == 1) " gang" else " gange") + what
+            }
+        }
         if (slot.kind == "scene") return "Starter rutinen " + clean(slot.label)
         MAP[slot.value]?.let { return it }
         if (slot.value.startsWith("app_segment_clean")) {
