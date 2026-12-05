@@ -23,6 +23,7 @@ object Ui {
     val YELLOW = 0xFFFFD600.toInt()
     val GREEN = 0xFF00E676.toInt()
     val RED = 0xFFFF3D3D.toInt()
+    val ORANGE = 0xFFFF9100.toInt()
 
     fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = Button(ctx).apply {
         text = t
