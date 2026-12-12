@@ -140,9 +140,10 @@ class ResultActivity : Activity() {
             duid = intent.getStringExtra("duid") ?: ""
         } else {
             val id = intent.getIntExtra("id", -1)
+            val gi = intent.getIntExtra("g", 0)
             val idx = intent.getIntExtra("idx", -1)
             val w = Cfg.load(p, id) ?: RoborockWidget.defaultConfig(p)
-            slot = w.slots.getOrNull(idx)
+            slot = w.groups.getOrNull(gi)?.slots?.getOrNull(idx)
             duid = w.duid
             magnify = w.magnify
         }
@@ -201,7 +202,7 @@ class ResultActivity : Activity() {
         state = St.SENDING
         frame.setStroke(10, Ui.YELLOW)
         title.text = slot.label
-        val phrase = Phrases.spoken(slot)
+        val phrase = slot.say.ifBlank { Phrases.spoken(slot) }
         msg.text = "$phrase..."
         announce(phrase)
         say(phrase, true)
@@ -281,8 +282,10 @@ class ResultActivity : Activity() {
         msg.visibility = android.view.View.VISIBLE
         frame.setStroke(10, Ui.YELLOW)
         title.text = roomTitle(sp)
-        val phrase = "Rengør " + sp.names.joinToString(" og ") + ", " + sp.times + (if (sp.times == 1) " gang" else " gange") +
-            ", " + RoomSpec.modeWord(mode).replace("+", " og ")
+        val phrase = slot.say.ifBlank {
+            "Rengør " + sp.names.joinToString(" og ") + ", " + sp.times + (if (sp.times == 1) " gang" else " gange") +
+                ", " + RoomSpec.modeWord(mode).replace("+", " og ")
+        }
         msg.text = "$phrase..."
         announce(phrase); say(phrase, true)
         val my = ++gen

@@ -25,6 +25,12 @@ object Ui {
     val RED = 0xFFFF3D3D.toInt()
     val ORANGE = 0xFFFF9100.toInt()
 
+    /** Sort tekst på lyse farver og hvid tekst på mørke. */
+    fun contrast(bg: Int): Int {
+        val r = Color.red(bg); val g = Color.green(bg); val b = Color.blue(bg)
+        return if ((0.299 * r + 0.587 * g + 0.114 * b) < 140) Color.WHITE else Color.BLACK
+    }
+
     fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = Button(ctx).apply {
         text = t
         setTextColor(Color.BLACK)
@@ -71,7 +77,7 @@ object Ui {
                 val v = super.getView(pos, cv, parent) as TextView
                 v.textSize = 26f
                 v.setPadding(30, 30, 30, 30)
-                if (colors != null) { v.setBackgroundColor(colors[pos]); v.setTextColor(Color.BLACK) }
+                if (colors != null) { v.setBackgroundColor(colors[pos]); v.setTextColor(contrast(colors[pos])) }
                 return v
             }
         }
