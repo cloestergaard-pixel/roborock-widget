@@ -26,9 +26,9 @@ class SequenceService : Service() {
         )
         val b = Notification.Builder(this, channel)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Støvsug og mop")
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentTitle(Lang.tr("Støvsug og mop"))
+            .setContentText(Lang.tr(text))
+            .setStyle(Notification.BigTextStyle().bigText(Lang.tr(text)))
             .setOngoing(ongoing)
         if (ongoing) {
             b.addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Annullér mop-delen", stop).build())

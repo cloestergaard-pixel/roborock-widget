@@ -64,7 +64,7 @@ class VoiceSettingsActivity : Activity() {
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
         val devs = Rr.devices(p)
         if (devs.isEmpty()) {
-            AlertDialog.Builder(this).setMessage("Log ind i appen først.").setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setMessage(Lang.tr("Log ind i appen først.")).setPositiveButton(Lang.tr("OK"), null).show()
             return
         }
         if (devs.size == 1) askPhrase("", devs[0].duid)
@@ -77,24 +77,24 @@ class VoiceSettingsActivity : Activity() {
         input.setSelection(input.text.length)
         val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
         AlertDialog.Builder(this)
-            .setTitle("Hvad skal du sige?")
+            .setTitle(Lang.tr("Hvad skal du sige?"))
             .setView(box)
-            .setPositiveButton("NÆSTE") { _, _ ->
+            .setPositiveButton(Lang.tr("NÆSTE")) { _, _ ->
                 val say = input.text.toString().trim()
                 if (say.isNotEmpty()) chooseAction(say, duid)
             }
-            .setNeutralButton("SIG DET") { _, _ ->
+            .setNeutralButton(Lang.tr("SIG DET")) { _, _ ->
                 pendingPhrase = { heard -> askPhrase(heard, duid) }
                 try {
                     startActivityForResult(
                         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "da-DK")
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.tag)
                             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Sig sætningen"), 2
                     )
                 } catch (e: Exception) { askPhrase(prefill, duid) }
             }
-            .setNegativeButton("ANNULLER", null)
+            .setNegativeButton(Lang.tr("ANNULLER"), null)
             .show()
     }
 

@@ -32,7 +32,7 @@ object Ui {
     }
 
     fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = Button(ctx).apply {
-        text = t
+        text = Lang.tr(t)
         setTextColor(Color.BLACK)
         setBackgroundColor(bg)
         typeface = Typeface.DEFAULT_BOLD
@@ -44,7 +44,7 @@ object Ui {
     }
 
     fun input(ctx: Context, hint: String, type: Int): EditText = EditText(ctx).apply {
-        this.hint = hint
+        this.hint = Lang.tr(hint)
         textSize = 24f
         setTextColor(Color.WHITE)
         setHintTextColor(0xFFCCCCCC.toInt())
@@ -58,20 +58,22 @@ object Ui {
     }
 
     fun label(ctx: Context, t: String) = TextView(ctx).apply {
-        text = t; textSize = 24f; setTextColor(YELLOW); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 40, 0, 8)
+        text = Lang.tr(t); textSize = 24f; setTextColor(YELLOW); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 40, 0, 8)
     }
 
     fun title(ctx: Context, t: String) = TextView(ctx).apply {
-        text = t; textSize = 32f; setTextColor(YELLOW); typeface = Typeface.DEFAULT_BOLD
+        text = Lang.tr(t); textSize = 32f; setTextColor(YELLOW); typeface = Typeface.DEFAULT_BOLD
     }
 
     fun body(ctx: Context, t: String) = TextView(ctx).apply {
-        text = t; textSize = 24f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 0)
+        text = Lang.tr(t); textSize = 24f; setTextColor(Color.WHITE); setPadding(0, 40, 0, 0)
     }
 
     val TEXT = InputType.TYPE_CLASS_TEXT
 
-    fun pick(act: Activity, title: String, items: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
+    fun pick(act: Activity, title0: String, items0: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
+        val title = Lang.tr(title0)
+        val items = items0.map { Lang.tr(it) }
         val adapter = object : ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, items) {
             override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
                 val v = super.getView(pos, cv, parent) as TextView
@@ -84,7 +86,9 @@ object Ui {
         AlertDialog.Builder(act).setTitle(title).setAdapter(adapter) { _, w -> onPick(w) }.show()
     }
 
-    fun pickMulti(act: Activity, title: String, items: List<String>, onDone: (List<Int>) -> Unit) {
+    fun pickMulti(act: Activity, title0: String, items0: List<String>, onDone: (List<Int>) -> Unit) {
+        val title = Lang.tr(title0)
+        val items = items0.map { Lang.tr(it) }
         val lv = ListView(act)
         lv.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         lv.adapter = object : ArrayAdapter<String>(act, android.R.layout.simple_list_item_multiple_choice, items) {
@@ -103,7 +107,8 @@ object Ui {
             .setNegativeButton("ANNULLER", null).show()
     }
 
-    fun askText(act: Activity, title: String, hint: String, prefill: String, onOk: (String) -> Unit) {
+    fun askText(act: Activity, title0: String, hint: String, prefill: String, onOk: (String) -> Unit) {
+        val title = Lang.tr(title0)
         val input = input(act, hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         input.setText(prefill)
         input.setSelection(input.text.length)

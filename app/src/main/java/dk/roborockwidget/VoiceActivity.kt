@@ -17,8 +17,8 @@ class VoiceActivity : Activity() {
         }
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "da-DK")
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "da-DK")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.tag)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, Lang.tag)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Sig din kommando")
         try {

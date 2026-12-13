@@ -23,7 +23,7 @@ class MainActivity : Activity() {
                 "Hver widget får sine egne indstillinger."
         }
         val status = Ui.body(this, readyText()).apply { textSize = 26f }
-        fun say(t: String) = runOnUiThread { status.text = t }
+        fun say(t: String) = runOnUiThread { status.text = Lang.tr(t) }
 
         val email = Ui.input(this, "Din Roborock e-mail", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         email.setText(p.getString("email", ""))
@@ -34,7 +34,7 @@ class MainActivity : Activity() {
         val fb = Ui.button(this, "")
         fun fbUpdate() {
             val on = p.getBoolean("fb", true)
-            fb.text = if (on) "LYD OG VIBRATION: TIL" else "LYD OG VIBRATION: FRA"
+            fb.text = Lang.tr(if (on) "LYD OG VIBRATION: TIL" else "LYD OG VIBRATION: FRA")
             fb.setBackgroundColor(if (on) Ui.GREEN else Ui.RED)
         }
         fbUpdate()
@@ -47,7 +47,7 @@ class MainActivity : Activity() {
         val speak = Ui.button(this, "")
         fun speakUpdate() {
             val on = p.getBoolean("speak", true)
-            speak.text = if (on) "TALE TILBAGEMELDING: TIL" else "TALE TILBAGEMELDING: FRA"
+            speak.text = Lang.tr(if (on) "TALE TILBAGEMELDING: TIL" else "TALE TILBAGEMELDING: FRA")
             speak.setBackgroundColor(if (on) Ui.GREEN else Ui.RED)
         }
         speakUpdate()
@@ -89,6 +89,11 @@ class MainActivity : Activity() {
                 catch (ex: Exception) { say("Fejl: " + (ex.message ?: "ukendt")) }
             }.start()
         }
+        val langBtn = Ui.button(this, "SPROG / LANGUAGE: " + Lang.name(), Color.WHITE)
+        langBtn.setOnClickListener {
+            Fb.tap(this)
+            Ui.pick(this, "Sprog / Language", Lang.names) { i -> Lang.set(this, Lang.codes[i]); recreate() }
+        }
         val voice = Ui.button(this, "🎤 TALESTYRING")
         voice.setOnClickListener { Fb.tap(this); startActivity(android.content.Intent(this, VoiceSettingsActivity::class.java)) }
         root.addView(Ui.title(this, "Roborock"))
@@ -100,6 +105,7 @@ class MainActivity : Activity() {
         root.addView(refresh)
         root.addView(test)
         root.addView(speak)
+        root.addView(langBtn)
         root.addView(fb)
         root.addView(status)
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })

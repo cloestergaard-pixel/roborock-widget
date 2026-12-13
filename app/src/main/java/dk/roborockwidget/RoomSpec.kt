@@ -37,5 +37,5 @@ object RoomSpec {
     } catch (e: Exception) { null }
 
     fun label(s: S): String =
-        s.names.joinToString("\n") + "\n×" + s.times + " " + (if (s.ask) "spørg" else modeWord(s.mode))
+        s.names.joinToString("\n") + "\n×" + s.times + " " + Lang.tr(if (s.ask) "spørg" else modeWord(s.mode))
 }

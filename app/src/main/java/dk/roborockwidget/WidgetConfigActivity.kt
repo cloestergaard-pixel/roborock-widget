@@ -287,7 +287,7 @@ class WidgetConfigActivity : Activity() {
         val upTo = if (adv) Cfg.ACTIONS.size else Cfg.BASIC_COUNT
         for (j in 0 until upTo) {
             val a = Cfg.ACTIONS[j]
-            add(a.first) { setSlot(gi, i, Cfg.Slot(a.second, "cmd", a.third)) }
+            add(a.first) { setSlot(gi, i, Cfg.Slot(Lang.tr(a.second), "cmd", a.third)) }
         }
         add("Rengør rum (vælg ét eller flere rum og antal gange)") {
             RoomSetup.run(this, p, devs[devIdx]) { slot -> setSlot(gi, i, slot) }
@@ -313,28 +313,28 @@ class WidgetConfigActivity : Activity() {
     private fun editLabel(gi: Int, i: Int) {
         val (box, input) = multiInput("Tekst på knappen (Enter = ny linje)", groups[gi].slots[i].label)
         AlertDialog.Builder(this)
-            .setTitle("Tekst på knap ${i + 1}")
+            .setTitle(Lang.tr("Tekst på knap ${i + 1}"))
             .setView(box)
-            .setPositiveButton("GEM") { _, _ ->
+            .setPositiveButton(Lang.tr("GEM")) { _, _ ->
                 val t = input.text.toString().trim()
                 if (t.isNotEmpty()) { groups[gi].slots[i] = groups[gi].slots[i].copyOf(label = t); build() }
             }
-            .setNegativeButton("ANNULLER", null)
+            .setNegativeButton(Lang.tr("ANNULLER"), null)
             .show()
     }
 
     private fun editSay(gi: Int, i: Int) {
         val (box, input) = multiInput("Hvad skal der siges? (tom = automatisk)", groups[gi].slots[i].say)
         AlertDialog.Builder(this)
-            .setTitle("Tale ved tryk på knap ${i + 1}")
+            .setTitle(Lang.tr("Tale ved tryk på knap ${i + 1}"))
             .setView(box)
-            .setPositiveButton("GEM") { _, _ ->
+            .setPositiveButton(Lang.tr("GEM")) { _, _ ->
                 groups[gi].slots[i] = groups[gi].slots[i].copyOf(say = input.text.toString().trim()); build()
             }
-            .setNeutralButton("AUTOMATISK") { _, _ ->
+            .setNeutralButton(Lang.tr("AUTOMATISK")) { _, _ ->
                 groups[gi].slots[i] = groups[gi].slots[i].copyOf(say = ""); build()
             }
-            .setNegativeButton("ANNULLER", null)
+            .setNegativeButton(Lang.tr("ANNULLER"), null)
             .show()
     }
 

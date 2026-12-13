@@ -26,7 +26,33 @@ object Phrases {
 
     private fun clean(s: String) = s.replace("×", " gange ").replace(Regex("\\s+"), " ").trim()
 
-    fun spoken(slot: Cfg.Slot): String {
+    /** Sætning om rengøring af rum på det valgte sprog. */
+    fun roomPhrase(names: List<String>, times: Int, mode: String?): String {
+        val and = when (Lang.code) { "en" -> " and "; "de" -> " und "; else -> " og " }
+        val n = names.joinToString(and)
+        val t = when (Lang.code) {
+            "en" -> if (times == 1) "once" else "$times times"
+            "de" -> if (times == 1) "1 Mal" else "$times Mal"
+            else -> if (times == 1) "1 gang" else "$times gange"
+        }
+        val m = when (mode) {
+            "vac" -> when (Lang.code) { "en" -> "vacuum"; "de" -> "saugen"; else -> "støvsug" }
+            "mop" -> when (Lang.code) { "en" -> "mop"; "de" -> "wischen"; else -> "mop" }
+            "both" -> when (Lang.code) { "en" -> "vacuum and mop"; "de" -> "saugen und wischen"; else -> "støvsug og mop" }
+            "seq" -> when (Lang.code) { "en" -> "vacuum, then mop"; "de" -> "erst saugen, dann wischen"; else -> "støvsug, så mop" }
+            else -> ""
+        }
+        val head = when (Lang.code) { "en" -> "Cleaning "; "de" -> "Reinige "; else -> "Rengør " }
+        return head + n + ", " + t + (if (m.isNotEmpty()) ", $m" else "")
+    }
+
+    fun spoken(slot: Cfg.Slot): String = Lang.tr(spokenDa(slot))
+
+    private fun spokenDa(slot: Cfg.Slot): String {
+        if (slot.kind == "room") {
+            val sp = RoomSpec.parse(slot.value)
+            if (sp != null) return roomPhrase(sp.names, sp.times, if (sp.ask) null else sp.mode)
+        }
         if (slot.kind == "voice") return "Jeg lytter"
         if (slot.kind == "room") {
             val sp = RoomSpec.parse(slot.value)
@@ -50,5 +76,5 @@ object Phrases {
     }
 
     /** Teksten, når knappen er forstørret og venter på endnu et tryk. */
-    fun confirm(slot: Cfg.Slot): String = clean(slot.label) + ". Tryk igen for at aktivere, eller tryk på luk."
+    fun confirm(slot: Cfg.Slot): String = clean(slot.label) + Lang.tr(". Tryk igen for at aktivere, eller tryk på luk.")
 }

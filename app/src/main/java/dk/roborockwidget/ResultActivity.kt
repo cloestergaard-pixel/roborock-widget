@@ -84,9 +84,10 @@ class ResultActivity : Activity() {
     }
 
     // ---------- tale ----------
-    private fun announce(text: String) { panel.announceForAccessibility(text) }
+    private fun announce(text: String) { panel.announceForAccessibility(Lang.tr(text)) }
 
-    private fun say(text: String, flush: Boolean) {
+    private fun say(text0: String, flush: Boolean) {
+        val text = Lang.tr(text0)
         if (!p.getBoolean("speak", true)) return
         try {
             val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
@@ -96,7 +97,7 @@ class ResultActivity : Activity() {
                 queued.add(Pair(text, mode))
                 tts = TextToSpeech(this) { st ->
                     if (st == TextToSpeech.SUCCESS) {
-                        tts?.language = Locale("da", "DK")
+                        tts?.language = Lang.locale
                         ttsReady = true
                         queued.forEach { tts?.speak(it.first, it.second, null, "r") }
                         queued.clear()
@@ -122,8 +123,8 @@ class ResultActivity : Activity() {
         val text = intent.getStringExtra("text")
         if (text != null) {
             val t = intent.getStringExtra("title") ?: ""
-            title.text = t
-            msg.text = text
+            title.text = Lang.tr(t)
+            msg.text = Lang.tr(text)
             frame.setStroke(10, Ui.RED)
             state = St.RESULT
             announce("$t. $text")
@@ -161,7 +162,7 @@ class ResultActivity : Activity() {
     private fun showMagnifier(slot: Cfg.Slot, duid: String) {
         state = St.MAG
         shownAt = System.currentTimeMillis()
-        title.text = "Tryk igen for at aktivere, eller tryk på luk"
+        title.text = Lang.tr("Tryk igen for at aktivere, eller tryk på luk")
         msg.visibility = android.view.View.GONE
         frame.setStroke(10, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
         val h = (resources.displayMetrics.heightPixels * 0.40).toInt()
@@ -201,9 +202,9 @@ class ResultActivity : Activity() {
         if (slot.kind == "room") { handleRoom(slot, duid); return }
         state = St.SENDING
         frame.setStroke(10, Ui.YELLOW)
-        title.text = slot.label
+        title.text = Lang.tr(slot.label)
         val phrase = slot.say.ifBlank { Phrases.spoken(slot) }
-        msg.text = "$phrase..."
+        msg.text = Lang.tr("$phrase...")
         announce(phrase)
         say(phrase, true)
         Thread {
@@ -215,7 +216,7 @@ class ResultActivity : Activity() {
                 state = St.RESULT
                 val bad = res.startsWith("Fejl") || res.startsWith("Åbn appen") || res.startsWith("Log ind")
                 frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
-                msg.text = res
+                msg.text = Lang.tr(res)
                 announce(slot.label + ". " + res)
                 if (bad || slot.value == "get_status") say(res, false)
                 else if (slot.value.startsWith("cycle_")) say(res.replace(Regex("[■□]"), "").replace(": \n", ", ").replace("\n", ", "), false)
@@ -238,8 +239,8 @@ class ResultActivity : Activity() {
         buttons.removeAllViews()
         msg.visibility = android.view.View.VISIBLE
         frame.setStroke(10, Ui.YELLOW)
-        title.text = roomTitle(sp)
-        msg.text = "Hvad skal den gøre?"
+        title.text = Lang.tr(roomTitle(sp))
+        msg.text = Lang.tr("Hvad skal den gøre?")
         val t = "Hvad skal støvsugeren gøre i " + sp.names.joinToString(" og ") + "? Støvsug, mop eller begge."
         announce(t); say(t, true)
         fun b(text: String, color: Int, click: () -> Unit) = buttons.addView(Ui.button(this, text, color, 190).apply {
@@ -253,7 +254,7 @@ class ResultActivity : Activity() {
 
     private fun bothPanel(slot: Cfg.Slot, sp: RoomSpec.S, duid: String) {
         buttons.removeAllViews()
-        msg.text = "Samtidig eller efter hinanden?"
+        msg.text = Lang.tr("Samtidig eller efter hinanden?")
         val t = "Samtidig, eller efter hinanden?"
         announce(t); say(t, true)
         fun b(text: String, color: Int, click: () -> Unit) = buttons.addView(Ui.button(this, text, color, 190).apply {
@@ -268,8 +269,8 @@ class ResultActivity : Activity() {
         buttons.removeAllViews()
         msg.visibility = android.view.View.VISIBLE
         state = St.RESULT
-        title.text = t
-        msg.text = text
+        title.text = Lang.tr(t)
+        msg.text = Lang.tr(text)
         frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
         announce("$t. $text")
         if (bad) say(text, false)
@@ -281,12 +282,9 @@ class ResultActivity : Activity() {
         state = St.SENDING
         msg.visibility = android.view.View.VISIBLE
         frame.setStroke(10, Ui.YELLOW)
-        title.text = roomTitle(sp)
-        val phrase = slot.say.ifBlank {
-            "Rengør " + sp.names.joinToString(" og ") + ", " + sp.times + (if (sp.times == 1) " gang" else " gange") +
-                ", " + RoomSpec.modeWord(mode).replace("+", " og ")
-        }
-        msg.text = "$phrase..."
+        title.text = Lang.tr(roomTitle(sp))
+        val phrase = slot.say.ifBlank { Phrases.roomPhrase(sp.names, sp.times, mode) }
+        msg.text = Lang.tr("$phrase...")
         announce(phrase); say(phrase, true)
         val my = ++gen
         Thread {
