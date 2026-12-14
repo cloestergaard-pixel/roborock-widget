@@ -21,7 +21,7 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
         build()
-        if (!p.getBoolean("wizard_done", false) && Rr.devices(p).isEmpty() && savedInstanceState == null) {
+        if (!p.getBoolean("wizard_done", false) && Rr.devices(p).isEmpty() && b == null) {
             startActivity(Intent(this, WizardActivity::class.java))
         }
     }
