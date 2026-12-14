@@ -33,6 +33,8 @@ class WidgetConfigActivity : Activity() {
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
     private lateinit var root: LinearLayout
+    private lateinit var cur: LinearLayout
+    private val open = HashSet<String>()
 
     private val adv: Boolean get() = p.getBoolean("adv", false)
 
@@ -43,7 +45,14 @@ class WidgetConfigActivity : Activity() {
         p = getSharedPreferences("cfg", MODE_PRIVATE)
         devs = Rr.devices(p)
         val old = Cfg.load(p, widgetId)
-        if (old != null) applyConfig(old) else { groups.clear(); groups.add(GS()) }
+        if (old != null) applyConfig(old) else {
+            val pg = Cfg.presetGroup(p.getInt("preset", 0))
+            groups.clear()
+            groups.add(GS(pg.title, pg.showTitle, pg.titleColor, pg.titleSize, pg.bg, pg.frame, pg.cols, pg.slots.size, pg.slots.toMutableList()))
+            magnify = p.getBoolean("defmag", false)
+            val dd = p.getString("defdev", null)
+            devIdx = devs.indexOfFirst { it.duid == dd }.coerceAtLeast(0)
+        }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.bg)
@@ -128,131 +137,173 @@ class WidgetConfigActivity : Activity() {
         startActivity(Intent(this, MainActivity::class.java))
     }
 
-    private fun build() {
-        val advanced = adv
-        root.removeAllViews()
-        root.addView(Ui.title(this, "Indstil widget"))
-        if (devs.isEmpty()) {
-            root.addView(Ui.body(this, "Ingen støvsugere. Åbn appen Roborock, og log ind først."))
-            root.addView(openApp())
-            root.addView(choice("LUK") { finish() })
-            return
-        }
+    private fun add(v: android.view.View) { cur.addView(v) }
 
-        root.addView(onOff("AVANCEREDE FUNKTIONER", advanced) { p.edit().putBoolean("adv", !advanced).apply() })
-        root.addView(Ui.body(this,
-            if (advanced) "Avanceret: grupper, overskrifter, farver, kolonner, lup, tale og flere funktioner."
-            else "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre."
-        ).apply { textSize = 20f; setPadding(0, 16, 0, 0) })
-        root.addView(choice("KOPIÉR FRA EN ANDEN WIDGET", Theme.neutral) { copyFrom() })
-
-        root.addView(Ui.label(this, "Støvsuger"))
-        root.addView(choice(devs[devIdx].name) {
-            Ui.pick(this, "Vælg støvsuger", devs.map { it.name }) { i ->
-                if (i != devIdx) { devIdx = i; scenes = emptyList(); loadScenes() }
-            }
-        })
-
-        if (advanced) {
-            root.addView(Ui.label(this, "Hele widgetten"))
-            root.addView(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
-            if (showTitle) {
-                root.addView(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Theme.neutral) {
-                    Ui.askText(this, "Overskrift", "fx Robot støvsuger", title) { t -> title = t; build() }
-                })
-                root.addView(sizeChoice("Overskriftens størrelse", titleSize) { titleSize = it })
-                root.addView(colorChoice("Overskriftens farve", titleColor) { titleColor = it })
-            }
-            root.addView(colorChoice("Baggrund", bg) { bg = it })
-            root.addView(colorChoice("Ramme", frame) { frame = it })
-            root.addView(choice("Tekststørrelse på knapper: " + if (textSize > 0) Cfg.sizeName(textSize) else "Automatisk", Theme.neutral) {
-                Ui.pick(this, "Tekststørrelse (alle knapper)", listOf("Automatisk") + Cfg.SIZE_NAMES) { z ->
-                    textSize = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
-                    build()
-                }
-            })
-            root.addView(onOff("LUP", magnify) { magnify = !magnify })
-            root.addView(onOff("TALE TILBAGEMELDING", p.getBoolean("speak", true)) {
-                p.edit().putBoolean("speak", !p.getBoolean("speak", true)).apply()
-            })
-        }
-
-        for (gi in groups.indices) buildGroup(gi, groups[gi], advanced)
-
-        if (advanced && groups.size < Cfg.MAX_GROUPS) {
-            root.addView(choice("+ TILFØJ GRUPPE", Ui.GREEN) {
-                val g = GS("Gruppe ${groups.size + 1}", true, 6, 0, 0, 6, 2, 2, Cfg.defaults().take(2).toMutableList())
-                groups.add(g)
-                build()
-            })
-        }
-
-        root.addView(Ui.body(this, sceneStatus).apply { textSize = 20f; setPadding(0, 30, 0, 0) })
-        root.addView(openApp())
-        root.addView(choice("GEM", Ui.GREEN) { save() }.apply {
-            (layoutParams as LinearLayout.LayoutParams).topMargin = 50
-        })
+    private fun card(content: () -> Unit) {
+        val c = Ui.card(this)
+        val prev = cur
+        cur = c
+        content()
+        cur = prev
+        prev.addView(c)
     }
 
-    private fun buildGroup(gi: Int, g: GS, advanced: Boolean) {
-        val multi = groups.size > 1
-        if (multi || advanced) {
-            root.addView(Ui.label(this, "GRUPPE ${gi + 1}" + if (g.title.isNotBlank()) " – " + g.title else "").apply { textSize = 28f })
+    private fun toggleMore(key: String, label: String) =
+        choice(if (key in open) "⚙ FÆRRE VALG" else label, Theme.neutral) {
+            if (key in open) open.remove(key) else open.add(key)
+            build()
         }
-        if (advanced) {
-            root.addView(onOff("Gruppens overskrift", g.showTitle) { g.showTitle = !g.showTitle })
-            if (g.showTitle) {
-                root.addView(choice("Tekst: " + g.title.ifBlank { "(tom)" }, Theme.neutral) {
-                    Ui.askText(this, "Gruppens overskrift", "fx Styring", g.title) { t -> g.title = t; build() }
-                })
-                root.addView(sizeChoice("Størrelse", g.titleSize) { g.titleSize = it })
-                root.addView(colorChoice("Overskriftens farve", g.titleColor) { g.titleColor = it })
-            }
-            root.addView(colorChoice("Gruppens baggrund", g.bg) { g.bg = it })
-            root.addView(colorChoice("Gruppens ramme", g.frame) { g.frame = it })
-            root.addView(choice("Kolonner: ${g.cols}", Theme.neutral) {
-                Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
-                    g.cols = i + 1
-                    g.count = g.count.coerceAtMost(Cfg.maxButtons(g.cols))
-                    build()
-                }
-            })
-        }
+
+    private fun countButton(g: GS, advanced: Boolean) {
         val maxCount = if (advanced) Cfg.maxButtons(g.cols) else 6
-        root.addView(choice("Antal knapper: ${g.count}", Theme.neutral) {
+        add(choice("Antal knapper: ${g.count}", Theme.neutral) {
             Ui.pick(this, "Antal knapper", (1..maxCount).map { it.toString() }) { i ->
                 g.count = i + 1
                 pad(g)
                 build()
             }
         })
-        for (i in 0 until g.count) {
-            val prefix = if (multi) "G${gi + 1} " else ""
-            root.addView(Ui.label(this, prefix + "Knap ${i + 1}"))
-            root.addView(choice(g.slots[i].label) { pickAction(gi, i) })
-            if (advanced) {
-                root.addView(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
-                root.addView(choice("Farve: " + Cfg.COLOR_NAMES[g.slots[i].color]) {
-                    Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
-                        g.slots[i] = g.slots[i].copyOf(color = c)
-                        build()
-                    }
-                }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].color]) })
-                root.addView(choice("Tekststørrelse: " + if (g.slots[i].size > 0) Cfg.sizeName(g.slots[i].size) else "følger widgetten", Theme.neutral) {
-                    Ui.pick(this, "Tekststørrelse på knap ${i + 1}", listOf("Følger widgetten") + Cfg.SIZE_NAMES) { z ->
-                        g.slots[i] = g.slots[i].copyOf(size = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1])
+    }
+
+    private fun build() {
+        val advanced = adv
+        root.removeAllViews()
+        root.setBackgroundColor(Theme.bg)
+        cur = root
+        add(Ui.title(this, "Indstil widget"))
+        if (devs.isEmpty()) {
+            card {
+                add(Ui.body(this, "Ingen støvsugere. Åbn appen Roborock, og log ind først."))
+                add(openApp())
+                add(choice("LUK") { finish() })
+            }
+            return
+        }
+
+        card {
+            add(onOff("AVANCEREDE FUNKTIONER", advanced) { p.edit().putBoolean("adv", !advanced).apply() })
+            add(Ui.sub(this,
+                if (advanced) "Avanceret: grupper, overskrifter, farver, kolonner, lup, tale og flere funktioner."
+                else "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre."
+            ))
+            add(choice("KOPIÉR FRA EN ANDEN WIDGET", Theme.neutral) { copyFrom() })
+        }
+
+        card {
+            add(Ui.label(this, "Støvsuger"))
+            add(choice(devs[devIdx].name) {
+                Ui.pick(this, "Vælg støvsuger", devs.map { it.name }) { i ->
+                    if (i != devIdx) { devIdx = i; scenes = emptyList(); loadScenes() }
+                }
+            })
+        }
+
+        if (advanced) {
+            card {
+                add(Ui.label(this, "Hele widgetten"))
+                add(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
+                if (showTitle) {
+                    add(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Theme.neutral) {
+                        Ui.askText(this, "Overskrift", "fx Robot støvsuger", title) { t -> title = t; build() }
+                    })
+                    add(sizeChoice("Overskriftens størrelse", titleSize) { titleSize = it })
+                    add(colorChoice("Overskriftens farve", titleColor) { titleColor = it })
+                }
+                add(colorChoice("Baggrund", bg) { bg = it })
+                add(colorChoice("Ramme", frame) { frame = it })
+                add(choice("Tekststørrelse på knapper: " + if (textSize > 0) Cfg.sizeName(textSize) else "Automatisk", Theme.neutral) {
+                    Ui.pick(this, "Tekststørrelse (alle knapper)", listOf("Automatisk") + Cfg.SIZE_NAMES) { z ->
+                        textSize = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
                         build()
                     }
                 })
-                root.addView(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
+                add(onOff("LUP", magnify) { magnify = !magnify })
+                add(onOff("TALE TILBAGEMELDING", p.getBoolean("speak", true)) {
+                    p.edit().putBoolean("speak", !p.getBoolean("speak", true)).apply()
+                })
             }
         }
-        if (advanced && groups.size > 1) {
-            root.addView(choice("SLET GRUPPE ${gi + 1}", Ui.RED) {
-                Ui.pick(this, "Slet gruppe ${gi + 1}?", listOf("SLET", "BEHOLD")) { w ->
-                    if (w == 0) { groups.removeAt(gi); build() }
-                }
+
+        for (gi in groups.indices) buildGroup(gi, groups[gi], advanced)
+
+        if (advanced && groups.size < Cfg.MAX_GROUPS) {
+            add(choice("+ TILFØJ GRUPPE", Ui.GREEN) {
+                val g = GS("Gruppe ${groups.size + 1}", true, 6, 0, 0, 6, 2, 2, Cfg.defaults().take(2).toMutableList())
+                groups.add(g)
+                build()
             })
+        }
+
+        if (sceneStatus.isNotEmpty()) add(Ui.sub(this, sceneStatus))
+        add(openApp())
+        add(choice("GEM", Ui.GREEN) { save() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = 40
+        })
+    }
+
+    private fun buildGroup(gi: Int, g: GS, advanced: Boolean) {
+        val multi = groups.size > 1
+        card {
+            if (multi || advanced) {
+                add(Ui.label(this, "GRUPPE ${gi + 1}" + if (g.title.isNotBlank()) " – " + g.title else "").apply { textSize = 26f })
+            }
+            if (advanced) {
+                add(toggleMore("g$gi", "⚙ GRUPPENS UDSEENDE"))
+                if (("g$gi") in open) {
+                    add(onOff("Gruppens overskrift", g.showTitle) { g.showTitle = !g.showTitle })
+                    if (g.showTitle) {
+                        add(choice("Tekst: " + g.title.ifBlank { "(tom)" }, Theme.neutral) {
+                            Ui.askText(this, "Gruppens overskrift", "fx Styring", g.title) { t -> g.title = t; build() }
+                        })
+                        add(sizeChoice("Størrelse", g.titleSize) { g.titleSize = it })
+                        add(colorChoice("Overskriftens farve", g.titleColor) { g.titleColor = it })
+                    }
+                    add(colorChoice("Gruppens baggrund", g.bg) { g.bg = it })
+                    add(colorChoice("Gruppens ramme", g.frame) { g.frame = it })
+                    add(choice("Kolonner: ${g.cols}", Theme.neutral) {
+                        Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
+                            g.cols = i + 1
+                            g.count = g.count.coerceAtMost(Cfg.maxButtons(g.cols))
+                            build()
+                        }
+                    })
+                }
+            }
+            countButton(g, advanced)
+            if (advanced && groups.size > 1) {
+                add(choice("SLET GRUPPE ${gi + 1}", Ui.RED) {
+                    Ui.pick(this, "Slet gruppe ${gi + 1}?", listOf("SLET", "BEHOLD")) { w ->
+                        if (w == 0) { groups.removeAt(gi); build() }
+                    }
+                })
+            }
+        }
+        for (i in 0 until g.count) {
+            card {
+                val prefix = if (multi) "G${gi + 1} " else ""
+                add(Ui.label(this, prefix + "Knap ${i + 1}"))
+                add(choice(g.slots[i].label) { pickAction(gi, i) })
+                if (advanced) {
+                    val key = "$gi:$i"
+                    add(toggleMore(key, "⚙ MERE VALG"))
+                    if (key in open) {
+                        add(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
+                        add(choice("Farve: " + Cfg.COLOR_NAMES[g.slots[i].color]) {
+                            Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
+                                g.slots[i] = g.slots[i].copyOf(color = c)
+                                build()
+                            }
+                        }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].color]) })
+                        add(choice("Tekststørrelse: " + if (g.slots[i].size > 0) Cfg.sizeName(g.slots[i].size) else "følger widgetten", Theme.neutral) {
+                            Ui.pick(this, "Tekststørrelse på knap ${i + 1}", listOf("Følger widgetten") + Cfg.SIZE_NAMES) { z ->
+                                g.slots[i] = g.slots[i].copyOf(size = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1])
+                                build()
+                            }
+                        })
+                        add(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
+                    }
+                }
+            }
         }
     }
 

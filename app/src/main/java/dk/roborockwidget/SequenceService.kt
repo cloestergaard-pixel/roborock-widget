@@ -10,28 +10,40 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
+import android.widget.RemoteViews
 
 /** Støvsuger først, og moppen bagefter: venter på, at støvsugningen er færdig, og starter så mopningen. */
 class SequenceService : Service() {
     @Volatile private var cancelled = false
     private var worker: Thread? = null
-    private val channel = "sekvens"
+    private val channel = "sekvens2"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun note(text: String, ongoing: Boolean = true): Notification {
+        val t = Lang.tr(text)
+        val title = "🧹 " + Lang.tr("Støvsug og mop")
         val stop = PendingIntent.getService(
             this, 1, Intent(this, SequenceService::class.java).setAction("STOP"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val rv = RemoteViews(packageName, R.layout.notif_big)
+        rv.setTextViewText(R.id.ntitle, title)
+        rv.setTextViewText(R.id.ntext, t)
         val b = Notification.Builder(this, channel)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(Lang.tr("Støvsug og mop"))
-            .setContentText(Lang.tr(text))
-            .setStyle(Notification.BigTextStyle().bigText(Lang.tr(text)))
+            .setContentTitle(title)
+            .setContentText(t)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(rv)
+            .setCustomBigContentView(rv)
+            .setColor(Theme.accent)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_PROGRESS)
             .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
         if (ongoing) {
-            b.addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Annullér mop-delen", stop).build())
+            b.addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), Lang.tr("Annullér mop-delen"), stop).build())
         }
         return b.build()
     }
@@ -44,7 +56,7 @@ class SequenceService : Service() {
             return START_NOT_STICKY
         }
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(channel, "Støvsug og mop", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(channel, Lang.tr("Støvsug og mop"), NotificationManager.IMPORTANCE_HIGH))
         val first = note("Starter støvsugning...")
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(1, first)

@@ -24,6 +24,7 @@ object Lang {
 
     private class Rule(val re: Regex, val en: String, val de: String)
     private val RULES = listOf(
+        Rule(Regex("^Trin (\\d+) af (\\d+)$"), "Step $1 of $2", "Schritt $1 von $2"),
         Rule(Regex("^Knap (\\d+)$"), "Button $1", "Taste $1"),
         Rule(Regex("^G(\\d+) Knap (\\d+)$"), "G$1 Button $2", "G$1 Taste $2"),
         Rule(Regex("^GRUPPE (\\d+)(.*)$"), "GROUP $1$2", "GRUPPE $1$2"),
