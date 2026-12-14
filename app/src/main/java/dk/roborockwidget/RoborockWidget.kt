@@ -49,7 +49,10 @@ class RoborockWidget : AppWidgetProvider() {
         )
 
         fun defaultConfig(p: android.content.SharedPreferences): Cfg.W =
-            Cfg.W(Rr.devices(p).firstOrNull()?.duid ?: "", listOf(Cfg.G(slots = Cfg.defaults().take(4))))
+            Cfg.W(
+                p.getString("defdev", null)?.takeIf { dd -> Rr.devices(p).any { it.duid == dd } } ?: (Rr.devices(p).firstOrNull()?.duid ?: ""),
+                listOf(Cfg.presetGroup(p.getInt("preset", 0))), p.getBoolean("defmag", false)
+            )
 
         private fun tint(v: RemoteViews, id: Int, color: Int) {
             if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(color))

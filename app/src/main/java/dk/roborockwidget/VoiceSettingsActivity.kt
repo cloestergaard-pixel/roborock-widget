@@ -17,10 +17,10 @@ class VoiceSettingsActivity : Activity() {
         super.onCreate(b)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Theme.bg)
             setPadding(40, 80, 40, 60)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
+        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
         build()
     }
 
@@ -55,7 +55,7 @@ class VoiceSettingsActivity : Activity() {
             }
             root.addView(btn)
         }
-        val close = Ui.button(this, "LUK", Color.WHITE)
+        val close = Ui.button(this, "LUK", Theme.neutral)
         close.setOnClickListener { Fb.tap(this); finish() }
         root.addView(close)
     }
@@ -64,7 +64,7 @@ class VoiceSettingsActivity : Activity() {
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
         val devs = Rr.devices(p)
         if (devs.isEmpty()) {
-            AlertDialog.Builder(this).setMessage(Lang.tr("Log ind i appen først.")).setPositiveButton(Lang.tr("OK"), null).show()
+            AlertDialog.Builder(this, Theme.dialog).setMessage(Lang.tr("Log ind i appen først.")).setPositiveButton(Lang.tr("OK"), null).show()
             return
         }
         if (devs.size == 1) askPhrase("", devs[0].duid)
@@ -75,8 +75,8 @@ class VoiceSettingsActivity : Activity() {
         val input = Ui.input(this, "fx: start støvsugning", InputType.TYPE_CLASS_TEXT)
         input.setText(prefill)
         input.setSelection(input.text.length)
-        val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
-        AlertDialog.Builder(this)
+        val box = LinearLayout(this).apply { setBackgroundColor(Theme.bg); setPadding(30, 30, 30, 10); addView(input) }
+        AlertDialog.Builder(this, Theme.dialog)
             .setTitle(Lang.tr("Hvad skal du sige?"))
             .setView(box)
             .setPositiveButton(Lang.tr("NÆSTE")) { _, _ ->

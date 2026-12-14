@@ -86,6 +86,25 @@ object Cfg {
         else "app_segment_clean|[{\"segments\":$list,\"repeat\":$times}]"
     }
 
+    val PRESET_NAMES = listOf(
+        "Basis: START, PAUSE, HJEM og FIND",
+        "Basis med STOP og STATUS (6 knapper)",
+        "Kun START og HJEM (meget store knapper)",
+        "START, PAUSE og HJEM under hinanden"
+    )
+
+    /** Færdige forslag til knapperne, som bruges, når man laver en ny widget. */
+    fun presetGroup(i: Int): G {
+        fun s(label: String, v: String) = Slot(Lang.tr(label), "cmd", v)
+        return when (i) {
+            1 -> G(cols = 2, slots = listOf(s("START", "app_start"), s("PAUSE", "app_pause"), s("STOP", "app_stop"),
+                s("HJEM", "app_charge"), s("FIND", "find_me"), s("STATUS", "get_status")))
+            2 -> G(cols = 1, slots = listOf(s("START", "app_start"), s("HJEM", "app_charge")))
+            3 -> G(cols = 1, slots = listOf(s("START", "app_start"), s("PAUSE", "app_pause"), s("HJEM", "app_charge")))
+            else -> G(cols = 2, slots = listOf(s("START", "app_start"), s("PAUSE", "app_pause"), s("HJEM", "app_charge"), s("FIND", "find_me")))
+        }
+    }
+
     private fun parseSlots(a: JSONArray): List<Slot> {
         val list = ArrayList<Slot>()
         for (i in 0 until a.length()) {

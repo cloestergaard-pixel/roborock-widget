@@ -46,10 +46,10 @@ class WidgetConfigActivity : Activity() {
         if (old != null) applyConfig(old) else { groups.clear(); groups.add(GS()) }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Theme.bg)
             setPadding(40, 80, 40, 40)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
+        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
         build()
         if (devs.isNotEmpty()) loadScenes()
     }
@@ -118,13 +118,13 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun sizeChoice(label: String, cur: Int, onPick: (Int) -> Unit) =
-        choice("$label: " + if (cur > 0) Cfg.titleSizeName(cur) else "Automatisk", Color.WHITE) {
+        choice("$label: " + if (cur > 0) Cfg.titleSizeName(cur) else "Automatisk", Theme.neutral) {
             Ui.pick(this, label, listOf("Automatisk") + Cfg.TITLE_SIZE_NAMES) { z ->
                 onPick(if (z == 0) 0 else Cfg.TITLE_SIZE_VALUES[z - 1]); build()
             }
         }
 
-    private fun openApp() = choice("ÅBN APPEN (LOG IND / OPDATÉR RUM)", Color.WHITE) {
+    private fun openApp() = choice("ÅBN APPEN (LOG IND / OPDATÉR RUM)", Theme.neutral) {
         startActivity(Intent(this, MainActivity::class.java))
     }
 
@@ -144,7 +144,7 @@ class WidgetConfigActivity : Activity() {
             if (advanced) "Avanceret: grupper, overskrifter, farver, kolonner, lup, tale og flere funktioner."
             else "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre."
         ).apply { textSize = 20f; setPadding(0, 16, 0, 0) })
-        root.addView(choice("KOPIÉR FRA EN ANDEN WIDGET", Color.WHITE) { copyFrom() })
+        root.addView(choice("KOPIÉR FRA EN ANDEN WIDGET", Theme.neutral) { copyFrom() })
 
         root.addView(Ui.label(this, "Støvsuger"))
         root.addView(choice(devs[devIdx].name) {
@@ -157,7 +157,7 @@ class WidgetConfigActivity : Activity() {
             root.addView(Ui.label(this, "Hele widgetten"))
             root.addView(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
             if (showTitle) {
-                root.addView(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Color.WHITE) {
+                root.addView(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Theme.neutral) {
                     Ui.askText(this, "Overskrift", "fx Robot støvsuger", title) { t -> title = t; build() }
                 })
                 root.addView(sizeChoice("Overskriftens størrelse", titleSize) { titleSize = it })
@@ -165,7 +165,7 @@ class WidgetConfigActivity : Activity() {
             }
             root.addView(colorChoice("Baggrund", bg) { bg = it })
             root.addView(colorChoice("Ramme", frame) { frame = it })
-            root.addView(choice("Tekststørrelse på knapper: " + if (textSize > 0) Cfg.sizeName(textSize) else "Automatisk", Color.WHITE) {
+            root.addView(choice("Tekststørrelse på knapper: " + if (textSize > 0) Cfg.sizeName(textSize) else "Automatisk", Theme.neutral) {
                 Ui.pick(this, "Tekststørrelse (alle knapper)", listOf("Automatisk") + Cfg.SIZE_NAMES) { z ->
                     textSize = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
                     build()
@@ -202,7 +202,7 @@ class WidgetConfigActivity : Activity() {
         if (advanced) {
             root.addView(onOff("Gruppens overskrift", g.showTitle) { g.showTitle = !g.showTitle })
             if (g.showTitle) {
-                root.addView(choice("Tekst: " + g.title.ifBlank { "(tom)" }, Color.WHITE) {
+                root.addView(choice("Tekst: " + g.title.ifBlank { "(tom)" }, Theme.neutral) {
                     Ui.askText(this, "Gruppens overskrift", "fx Styring", g.title) { t -> g.title = t; build() }
                 })
                 root.addView(sizeChoice("Størrelse", g.titleSize) { g.titleSize = it })
@@ -210,7 +210,7 @@ class WidgetConfigActivity : Activity() {
             }
             root.addView(colorChoice("Gruppens baggrund", g.bg) { g.bg = it })
             root.addView(colorChoice("Gruppens ramme", g.frame) { g.frame = it })
-            root.addView(choice("Kolonner: ${g.cols}", Color.WHITE) {
+            root.addView(choice("Kolonner: ${g.cols}", Theme.neutral) {
                 Ui.pick(this, "Antal kolonner", listOf("1 kolonne", "2 kolonner", "3 kolonner", "4 kolonner")) { i ->
                     g.cols = i + 1
                     g.count = g.count.coerceAtMost(Cfg.maxButtons(g.cols))
@@ -219,7 +219,7 @@ class WidgetConfigActivity : Activity() {
             })
         }
         val maxCount = if (advanced) Cfg.maxButtons(g.cols) else 6
-        root.addView(choice("Antal knapper: ${g.count}", Color.WHITE) {
+        root.addView(choice("Antal knapper: ${g.count}", Theme.neutral) {
             Ui.pick(this, "Antal knapper", (1..maxCount).map { it.toString() }) { i ->
                 g.count = i + 1
                 pad(g)
@@ -231,20 +231,20 @@ class WidgetConfigActivity : Activity() {
             root.addView(Ui.label(this, prefix + "Knap ${i + 1}"))
             root.addView(choice(g.slots[i].label) { pickAction(gi, i) })
             if (advanced) {
-                root.addView(choice("Tekst: " + g.slots[i].label, Color.WHITE) { editLabel(gi, i) })
+                root.addView(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
                 root.addView(choice("Farve: " + Cfg.COLOR_NAMES[g.slots[i].color]) {
                     Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
                         g.slots[i] = g.slots[i].copyOf(color = c)
                         build()
                     }
                 }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].color]) })
-                root.addView(choice("Tekststørrelse: " + if (g.slots[i].size > 0) Cfg.sizeName(g.slots[i].size) else "følger widgetten", Color.WHITE) {
+                root.addView(choice("Tekststørrelse: " + if (g.slots[i].size > 0) Cfg.sizeName(g.slots[i].size) else "følger widgetten", Theme.neutral) {
                     Ui.pick(this, "Tekststørrelse på knap ${i + 1}", listOf("Følger widgetten") + Cfg.SIZE_NAMES) { z ->
                         g.slots[i] = g.slots[i].copyOf(size = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1])
                         build()
                     }
                 })
-                root.addView(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Color.WHITE) { editSay(gi, i) })
+                root.addView(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
             }
         }
         if (advanced && groups.size > 1) {
@@ -306,13 +306,13 @@ class WidgetConfigActivity : Activity() {
         input.maxLines = 5
         input.setText(text)
         input.setSelection(input.text.length)
-        val box = LinearLayout(this).apply { setBackgroundColor(Color.BLACK); setPadding(30, 30, 30, 10); addView(input) }
+        val box = LinearLayout(this).apply { setBackgroundColor(Theme.bg); setPadding(30, 30, 30, 10); addView(input) }
         return Pair(box, input)
     }
 
     private fun editLabel(gi: Int, i: Int) {
         val (box, input) = multiInput("Tekst på knappen (Enter = ny linje)", groups[gi].slots[i].label)
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, Theme.dialog)
             .setTitle(Lang.tr("Tekst på knap ${i + 1}"))
             .setView(box)
             .setPositiveButton(Lang.tr("GEM")) { _, _ ->
@@ -325,7 +325,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun editSay(gi: Int, i: Int) {
         val (box, input) = multiInput("Hvad skal der siges? (tom = automatisk)", groups[gi].slots[i].say)
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, Theme.dialog)
             .setTitle(Lang.tr("Tale ved tryk på knap ${i + 1}"))
             .setView(box)
             .setPositiveButton(Lang.tr("GEM")) { _, _ ->

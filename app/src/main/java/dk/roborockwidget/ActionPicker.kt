@@ -7,7 +7,7 @@ import android.content.SharedPreferences
 /** Vælg en handling (kommando, rum eller rutine) til en talekommando. */
 object ActionPicker {
     fun choose(act: Activity, p: SharedPreferences, duid: String, onDone: (Cfg.Slot) -> Unit) {
-        val busy = AlertDialog.Builder(act).setMessage(Lang.tr("Henter rutiner og valgmuligheder...")).setCancelable(false).create()
+        val busy = AlertDialog.Builder(act, Theme.dialog).setMessage(Lang.tr("Henter rutiner og valgmuligheder...")).setCancelable(false).create()
         busy.show()
         Thread {
             val scenes = try { Rr.scenes(p, duid) } catch (_: Exception) { emptyList() }
@@ -29,14 +29,14 @@ object ActionPicker {
     }
 
     private fun pickRoom(act: Activity, p: SharedPreferences, duid: String, onDone: (Cfg.Slot) -> Unit) {
-        val busy = AlertDialog.Builder(act).setMessage(Lang.tr("Henter rum fra støvsugeren (kan tage lidt tid)...")).setCancelable(false).create()
+        val busy = AlertDialog.Builder(act, Theme.dialog).setMessage(Lang.tr("Henter rum fra støvsugeren (kan tage lidt tid)...")).setCancelable(false).create()
         busy.show()
         Thread {
             val res = try { Rr.rooms(p, duid) } catch (e: Exception) { null }
             act.runOnUiThread {
                 busy.dismiss()
                 if (res == null || res.isEmpty()) {
-                    AlertDialog.Builder(act).setMessage(Lang.tr("Kunne ikke hente rum. Støvsugeren skal have et gemt kort, og skal være online."))
+                    AlertDialog.Builder(act, Theme.dialog).setMessage(Lang.tr("Kunne ikke hente rum. Støvsugeren skal have et gemt kort, og skal være online."))
                         .setPositiveButton(Lang.tr("OK"), null).show()
                 } else {
                     Ui.pickMulti(act, "Vælg ét eller flere rum", res.map { it.second }) { sel ->

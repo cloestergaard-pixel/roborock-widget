@@ -34,6 +34,8 @@
             android:excludeFromRecents="true" android:taskAffinity="" />
         <activity android:name=".VoiceSettingsActivity" android:exported="false" />
         <service android:name=".SequenceService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <activity android:name=".WizardActivity" android:exported="false" />
+        <activity android:name=".HelpActivity" android:exported="false" />
         <receiver android:name=".RoborockWidget" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

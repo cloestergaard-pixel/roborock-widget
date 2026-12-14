@@ -7,14 +7,14 @@ import android.content.SharedPreferences
 /** Opsætning af en rumknap trin for trin. */
 object RoomSetup {
     fun run(act: Activity, p: SharedPreferences, dev: Rr.Dev, onDone: (Cfg.Slot) -> Unit) {
-        val busy = AlertDialog.Builder(act).setMessage(Lang.tr("Henter rum fra ") + dev.name + " (kan tage lidt tid)...").setCancelable(false).create()
+        val busy = AlertDialog.Builder(act, Theme.dialog).setMessage(Lang.tr("Henter rum fra ") + dev.name + " (kan tage lidt tid)...").setCancelable(false).create()
         busy.show()
         Thread {
             val rooms = try { Rr.rooms(p, dev.duid) } catch (e: Exception) { null }
             act.runOnUiThread {
                 busy.dismiss()
                 if (rooms == null || rooms.isEmpty()) {
-                    AlertDialog.Builder(act)
+                    AlertDialog.Builder(act, Theme.dialog)
                         .setMessage(Lang.tr("Kunne ikke hente rum fra ") + dev.name + ". Støvsugeren skal være online og have et gemt kort med rum.")
                         .setPositiveButton(Lang.tr("OK"), null).show()
                     return@runOnUiThread

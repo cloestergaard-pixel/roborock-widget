@@ -48,11 +48,11 @@ class ResultActivity : Activity() {
             textSize = 30f; setTextColor(Ui.YELLOW); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
         }
         msg = TextView(this).apply {
-            textSize = 38f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            textSize = 38f; setTextColor(Theme.text); typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setPadding(0, 30, 0, 10)
         }
         buttons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        frame = GradientDrawable().apply { setColor(Color.BLACK); setStroke(10, Ui.YELLOW); cornerRadius = 36f }
+        frame = GradientDrawable().apply { setColor(Theme.bg); setStroke(10, Ui.YELLOW); cornerRadius = 36f }
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = frame
@@ -182,7 +182,7 @@ class ResultActivity : Activity() {
             }
         }
         buttons.addView(big)
-        buttons.addView(Ui.button(this, "✖ LUK UDEN AT AKTIVERE", Color.WHITE, 210).apply {
+        buttons.addView(Ui.button(this, "✖ LUK UDEN AT AKTIVERE", Theme.neutral, 210).apply {
             setOnClickListener { Fb.tap(this@ResultActivity); finish() }
         })
         val t = Phrases.confirm(slot)
@@ -249,7 +249,7 @@ class ResultActivity : Activity() {
         b("STØVSUG", Ui.YELLOW) { runRoom(slot, sp, "vac", duid) }
         b("MOP", 0xFF448AFF.toInt()) { runRoom(slot, sp, "mop", duid) }
         b("BEGGE", Ui.GREEN) { bothPanel(slot, sp, duid) }
-        b("✖ ANNULLER", Color.WHITE) { finish() }
+        b("✖ ANNULLER", Theme.neutral) { finish() }
     }
 
     private fun bothPanel(slot: Cfg.Slot, sp: RoomSpec.S, duid: String) {
@@ -262,7 +262,7 @@ class ResultActivity : Activity() {
         })
         b("SAMTIDIG", Ui.GREEN) { runRoom(slot, sp, "both", duid) }
         b("EFTER HINANDEN (støvsug først, så mop)", Ui.ORANGE) { runRoom(slot, sp, "seq", duid) }
-        b("← TILBAGE", Color.WHITE) { askPanel(slot, sp, duid) }
+        b("← TILBAGE", Theme.neutral) { askPanel(slot, sp, duid) }
     }
 
     private fun showResult(t: String, text: String, bad: Boolean) {
