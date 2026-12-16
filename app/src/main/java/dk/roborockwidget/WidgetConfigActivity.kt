@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.widget.*
@@ -21,7 +20,9 @@ class WidgetConfigActivity : Activity() {
     private lateinit var p: SharedPreferences
     private var devs: List<Rr.Dev> = emptyList()
     private var devIdx = 0
-    private val groups = ArrayList<GS>()
+    private val layouts = LinkedHashMap<String, ArrayList<GS>>()
+    private val include = LinkedHashSet<String>()
+    private val groups: ArrayList<GS> get() = layouts.getOrPut(devs[devIdx].duid) { newLayout() }
     private var magnify = false
     private var title = ""
     private var showTitle = false
@@ -30,6 +31,9 @@ class WidgetConfigActivity : Activity() {
     private var bg = 0
     private var frame = 6
     private var textSize = 0
+    private var pages = false
+    private var switchBtn = false
+    private var gradient = false
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
     private lateinit var root: LinearLayout
@@ -37,6 +41,11 @@ class WidgetConfigActivity : Activity() {
     private val open = HashSet<String>()
 
     private val adv: Boolean get() = p.getBoolean("adv", false)
+
+    private fun newLayout(): ArrayList<GS> {
+        val pg = Cfg.presetGroup(p.getInt("preset", 0))
+        return arrayListOf(GS(pg.title, pg.showTitle, pg.titleColor, pg.titleSize, pg.bg, pg.frame, pg.cols, pg.slots.size, pg.slots.toMutableList()))
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -46,19 +55,19 @@ class WidgetConfigActivity : Activity() {
         devs = Rr.devices(p)
         val old = Cfg.load(p, widgetId)
         if (old != null) applyConfig(old) else {
-            val pg = Cfg.presetGroup(p.getInt("preset", 0))
-            groups.clear()
-            groups.add(GS(pg.title, pg.showTitle, pg.titleColor, pg.titleSize, pg.bg, pg.frame, pg.cols, pg.slots.size, pg.slots.toMutableList()))
+            val t = Theme.cur
+            bg = t.wBg; frame = t.wFrame; gradient = t.wGrad
             magnify = p.getBoolean("defmag", false)
             val dd = p.getString("defdev", null)
             devIdx = devs.indexOfFirst { it.duid == dd }.coerceAtLeast(0)
+            if (devs.isNotEmpty()) include.add(devs[devIdx].duid)
         }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Theme.bg)
-            setPadding(40, 80, 40, 40)
+            Theme.applyBg(this)
+            setPadding(36, 80, 36, 40)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
+        setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
         if (devs.isNotEmpty()) loadScenes()
     }
@@ -78,17 +87,23 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun applyConfig(w: Cfg.W) {
-        devIdx = devs.indexOfFirst { it.duid == w.duid }.coerceAtLeast(0)
         magnify = w.magnify; title = w.title; showTitle = w.showTitle
         titleColor = w.titleColor; titleSize = w.titleSize; bg = w.bg; frame = w.frame; textSize = w.textSize
-        groups.clear()
-        for (g in w.groups) {
-            val gs = GS(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols,
-                g.slots.size.coerceIn(1, Cfg.maxButtons(g.cols)), g.slots.toMutableList())
-            pad(gs)
-            groups.add(gs)
+        pages = w.pages; switchBtn = w.switchBtn; gradient = w.gradient
+        layouts.clear(); include.clear()
+        for (r in w.robots) {
+            val lst = ArrayList<GS>()
+            for (g in r.groups) {
+                val gs = GS(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols,
+                    g.slots.size.coerceIn(1, Cfg.maxButtons(g.cols)), g.slots.toMutableList())
+                pad(gs)
+                lst.add(gs)
+            }
+            if (lst.isNotEmpty()) { layouts[r.duid] = lst; include.add(r.duid) }
         }
-        if (groups.isEmpty()) groups.add(GS())
+        val act = Cfg.active(p, widgetId, w)
+        devIdx = devs.indexOfFirst { it.duid == act.duid }.coerceAtLeast(0)
+        if (devs.isNotEmpty()) include.add(devs[devIdx].duid)
     }
 
     private fun loadScenes() {
@@ -168,7 +183,7 @@ class WidgetConfigActivity : Activity() {
     private fun build() {
         val advanced = adv
         root.removeAllViews()
-        root.setBackgroundColor(Theme.bg)
+        Theme.applyBg(root)
         cur = root
         add(Ui.title(this, "Indstil widget"))
         if (devs.isEmpty()) {
@@ -179,6 +194,7 @@ class WidgetConfigActivity : Activity() {
             }
             return
         }
+        include.add(devs[devIdx].duid)
 
         card {
             add(onOff("AVANCEREDE FUNKTIONER", advanced) { p.edit().putBoolean("adv", !advanced).apply() })
@@ -190,17 +206,42 @@ class WidgetConfigActivity : Activity() {
         }
 
         card {
-            add(Ui.label(this, "Støvsuger"))
+            add(Ui.label(this, if (devs.size > 1) "Støvsuger du indstiller nu" else "Støvsuger"))
             add(choice(devs[devIdx].name) {
                 Ui.pick(this, "Vælg støvsuger", devs.map { it.name }) { i ->
-                    if (i != devIdx) { devIdx = i; scenes = emptyList(); loadScenes() }
+                    if (i != devIdx) {
+                        devIdx = i
+                        if (!adv) { include.clear() }
+                        include.add(devs[i].duid)
+                        scenes = emptyList()
+                        loadScenes()
+                    }
                 }
             })
+            if (devs.size > 1) add(Ui.sub(this, "Knapper og rum gemmes for hver støvsuger for sig."))
+        }
+
+        if (advanced && devs.size > 1) {
+            card {
+                add(Ui.label(this, "Støvsugere i widgetten"))
+                devs.forEach { dv ->
+                    val on = dv.duid in include
+                    add(choice((if (on) "✔ " else "") + dv.name, if (on) Ui.GREEN else Theme.neutral) {
+                        if (on && dv.duid != devs[devIdx].duid) include.remove(dv.duid) else include.add(dv.duid)
+                        build()
+                    })
+                }
+                add(onOff("SKIFTKNAP TIL ROBOT", switchBtn) { switchBtn = !switchBtn })
+                add(Ui.sub(this, "Skiftknappen (🔄) øverst i widgetten skifter mellem støvsugerne. Knapper og rum følger den valgte støvsuger."))
+            }
         }
 
         if (advanced) {
             card {
                 add(Ui.label(this, "Hele widgetten"))
+                add(onOff("SIDER (BLAD MED PILE)", pages) { pages = !pages })
+                add(Ui.sub(this, "Hver gruppe bliver en side med egen overskrift. Brug pilene ◀ ▶ øverst til at bladre."))
+                add(onOff("TONEDE KNAPPER", gradient) { gradient = !gradient })
                 add(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
                 if (showTitle) {
                     add(choice("Tekst: " + title.ifBlank { devs[devIdx].name }, Theme.neutral) {
@@ -227,7 +268,7 @@ class WidgetConfigActivity : Activity() {
         for (gi in groups.indices) buildGroup(gi, groups[gi], advanced)
 
         if (advanced && groups.size < Cfg.MAX_GROUPS) {
-            add(choice("+ TILFØJ GRUPPE", Ui.GREEN) {
+            add(choice(if (pages) "+ TILFØJ SIDE" else "+ TILFØJ GRUPPE", Ui.GREEN) {
                 val g = GS("Gruppe ${groups.size + 1}", true, 6, 0, 0, 6, 2, 2, Cfg.defaults().take(2).toMutableList())
                 groups.add(g)
                 build()
@@ -245,7 +286,7 @@ class WidgetConfigActivity : Activity() {
         val multi = groups.size > 1
         card {
             if (multi || advanced) {
-                add(Ui.label(this, "GRUPPE ${gi + 1}" + if (g.title.isNotBlank()) " – " + g.title else "").apply { textSize = 26f })
+                add(Ui.label(this, (if (pages) "SIDE " else "GRUPPE ") + "${gi + 1}" + if (g.title.isNotBlank()) " – " + g.title else "").apply { textSize = 26f })
             }
             if (advanced) {
                 add(toggleMore("g$gi", "⚙ GRUPPENS UDSEENDE"))
@@ -284,7 +325,7 @@ class WidgetConfigActivity : Activity() {
                 add(Ui.label(this, prefix + "Knap ${i + 1}"))
                 add(choice(g.slots[i].label) { pickAction(gi, i) })
                 if (advanced) {
-                    val key = "$gi:$i"
+                    val key = "${devs[devIdx].duid}:$gi:$i"
                     add(toggleMore(key, "⚙ MERE VALG"))
                     if (key in open) {
                         add(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
@@ -294,6 +335,13 @@ class WidgetConfigActivity : Activity() {
                                 build()
                             }
                         }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].color]) })
+                        val c2 = g.slots[i].color2
+                        add(choice("Tone til: " + if (c2 >= 0) Cfg.COLOR_NAMES[c2] else "ingen (ensfarvet)", if (c2 >= 0) Cfg.COLOR_VALUES[c2] else Theme.neutral) {
+                            Ui.pick(this, "Tone til (farve 2)", listOf("Ingen (ensfarvet)") + Cfg.COLOR_NAMES, intArrayOf(Theme.neutral) + Cfg.COLOR_VALUES) { z ->
+                                g.slots[i] = g.slots[i].copyOf(color2 = z - 1)
+                                build()
+                            }
+                        })
                         add(choice("Tekststørrelse: " + if (g.slots[i].size > 0) Cfg.sizeName(g.slots[i].size) else "følger widgetten", Theme.neutral) {
                             Ui.pick(this, "Tekststørrelse på knap ${i + 1}", listOf("Følger widgetten") + Cfg.SIZE_NAMES) { z ->
                                 g.slots[i] = g.slots[i].copyOf(size = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1])
@@ -317,7 +365,7 @@ class WidgetConfigActivity : Activity() {
         }
         if (items.isEmpty()) { sceneStatus = "Der er ingen andre widgets at kopiere fra."; build(); return }
         val names = items.map { (id, w) ->
-            (if (w.showTitle && w.title.isNotBlank()) w.title else "Widget $id") + " (" + w.groups.sumOf { it.slots.size } + " knapper)"
+            (if (w.showTitle && w.title.isNotBlank()) w.title else "Widget $id") + " (" + w.robots.sumOf { r -> r.groups.sumOf { it.slots.size } } + " knapper)"
         }
         Ui.pick(this, "Kopiér opsætning fra", names) { i ->
             applyConfig(items[i].second)
@@ -327,7 +375,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun setSlot(gi: Int, i: Int, s: Cfg.Slot) {
         val old = groups[gi].slots[i]
-        groups[gi].slots[i] = s.copyOf(color = old.color, size = old.size, say = "")
+        groups[gi].slots[i] = s.copyOf(color = old.color, size = old.size, say = "", color2 = old.color2)
         build()
     }
 
@@ -357,7 +405,7 @@ class WidgetConfigActivity : Activity() {
         input.maxLines = 5
         input.setText(text)
         input.setSelection(input.text.length)
-        val box = LinearLayout(this).apply { setBackgroundColor(Theme.bg); setPadding(30, 30, 30, 10); addView(input) }
+        val box = LinearLayout(this).apply { Theme.applyBg(this); setPadding(30, 30, 30, 10); addView(input) }
         return Pair(box, input)
     }
 
@@ -390,11 +438,16 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun save() {
-        val gl = groups.map { g ->
-            pad(g)
-            Cfg.G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols, g.slots.take(g.count))
+        include.add(devs[devIdx].duid)
+        val robots = devs.filter { it.duid in include }.map { dv ->
+            val lst = layouts.getOrPut(dv.duid) { newLayout() }
+            Cfg.R(dv.duid, lst.map { g ->
+                pad(g)
+                Cfg.G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols, g.slots.take(g.count))
+            })
         }
-        Cfg.save(p, widgetId, Cfg.W(devs[devIdx].duid, gl, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize))
+        Cfg.save(p, widgetId, Cfg.W(robots, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize, pages, switchBtn, gradient))
+        p.edit().putString("act_$widgetId", devs[devIdx].duid).putInt("pg_$widgetId", 0).apply()
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()

@@ -27,10 +27,10 @@ class WizardActivity : Activity() {
         relogin = intent.getBooleanExtra("relogin", false)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Theme.bg)
+            Theme.applyBg(this)
             setPadding(36, 70, 36, 50)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); isFillViewport = true; addView(root) })
+        setContentView(ScrollView(this).apply { Theme.applyBg(this); isFillViewport = true; addView(root) })
         show()
     }
 
@@ -62,7 +62,7 @@ class WizardActivity : Activity() {
 
     private fun show() {
         root.removeAllViews()
-        root.setBackgroundColor(Theme.bg)
+        Theme.applyBg(root)
         root.addView(Ui.sub(this, "Trin ${step + 1} af ${last + 1}"))
         progress()
         when (step) {
@@ -114,12 +114,16 @@ class WizardActivity : Activity() {
                 Lang.set(this, Lang.codes[i]); intent.putExtra("step", step); recreate()
             }
         })
-        c.addView(Ui.label(this, "Farver").apply { setPadding(0, 22, 0, 4) })
-        c.addView(btn("FARVETEMA: " + Lang.tr(Theme.cur.name), Theme.neutral) {
-            Ui.pick(this, "Farvetema", Theme.ALL.map { it.name }, Theme.ALL.map { it.bg }.toIntArray()) { i ->
-                Theme.set(this, i); intent.putExtra("step", step); recreate()
-            }
-        })
+        c.addView(Ui.label(this, "Skin").apply { setPadding(0, 22, 0, 4) })
+        c.addView(Ui.sub(this, Lang.tr("Valgt skin") + ": " + Lang.tr(Theme.cur.name)))
+        for (g in listOf(0, 1)) {
+            c.addView(btn(if (g == 0) "ALMINDELIGE SKINS (FARVERIGE)" else "HØJ KONTRAST (ÆLDRE OG SVAGTSYNEDE)", if (g == 0) Ui.YELLOW else Theme.neutral) {
+                val ix = Theme.indices(g)
+                Ui.pick(this, "Skin", ix.map { Theme.ALL[it].name }, ix.map { Theme.ALL[it].bg }.toIntArray()) { i ->
+                    Theme.set(this, ix[i]); intent.putExtra("step", step); recreate()
+                }
+            })
+        }
         root.addView(c)
     }
 

@@ -17,10 +17,10 @@ class VoiceSettingsActivity : Activity() {
         super.onCreate(b)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Theme.bg)
+            Theme.applyBg(this)
             setPadding(40, 80, 40, 60)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
+        setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
     }
 
@@ -75,7 +75,7 @@ class VoiceSettingsActivity : Activity() {
         val input = Ui.input(this, "fx: start støvsugning", InputType.TYPE_CLASS_TEXT)
         input.setText(prefill)
         input.setSelection(input.text.length)
-        val box = LinearLayout(this).apply { setBackgroundColor(Theme.bg); setPadding(30, 30, 30, 10); addView(input) }
+        val box = LinearLayout(this).apply { Theme.applyBg(this); setPadding(30, 30, 30, 10); addView(input) }
         AlertDialog.Builder(this, Theme.dialog)
             .setTitle(Lang.tr("Hvad skal du sige?"))
             .setView(box)

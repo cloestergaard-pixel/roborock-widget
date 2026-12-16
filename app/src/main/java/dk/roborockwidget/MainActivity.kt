@@ -16,10 +16,10 @@ class MainActivity : Activity() {
         p = getSharedPreferences("cfg", MODE_PRIVATE)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Theme.bg)
+            Theme.applyBg(this)
             setPadding(36, 80, 36, 60)
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
+        setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
         if (!p.getBoolean("wizard_done", false) && Rr.devices(p).isEmpty() && b == null) {
             startActivity(Intent(this, WizardActivity::class.java))
@@ -32,6 +32,13 @@ class MainActivity : Activity() {
         setOnClickListener { Fb.tap(this@MainActivity); click() }
     }
 
+    private fun pickSkin(group: Int) {
+        val ix = Theme.indices(group)
+        Ui.pick(this, "Skin", ix.map { Theme.ALL[it].name }, ix.map { Theme.ALL[it].bg }.toIntArray()) { i ->
+            Theme.set(this, ix[i]); recreate()
+        }
+    }
+
     private fun onOff(label: String, key: String, def: Boolean) =
         btn("$label: " + if (p.getBoolean(key, def)) "TIL" else "FRA", if (p.getBoolean(key, def)) Ui.GREEN else Ui.RED) {
             p.edit().putBoolean(key, !p.getBoolean(key, def)).apply(); build()
@@ -39,7 +46,7 @@ class MainActivity : Activity() {
 
     private fun build() {
         root.removeAllViews()
-        root.setBackgroundColor(Theme.bg)
+        Theme.applyBg(root)
         root.addView(Ui.title(this, "Roborock"))
         root.addView(Ui.sub(this, "Styr din støvsuger med store, tydelige knapper"))
 
@@ -80,11 +87,9 @@ class MainActivity : Activity() {
 
         root.addView(Ui.section(this, "Udseende og sprog"))
         val look = Ui.card(this)
-        look.addView(btn("FARVETEMA: " + Lang.tr(Theme.cur.name)) {
-            Ui.pick(this, "Farvetema", Theme.ALL.map { it.name }, Theme.ALL.map { it.bg }.toIntArray()) { i ->
-                Theme.set(this, i); recreate()
-            }
-        })
+        look.addView(Ui.sub(this, Lang.tr("Valgt skin") + ": " + Lang.tr(Theme.cur.name)))
+        look.addView(btn("ALMINDELIGE SKINS (FARVERIGE)") { pickSkin(0) })
+        look.addView(btn("HØJ KONTRAST (ÆLDRE OG SVAGTSYNEDE)", Theme.neutral) { pickSkin(1) })
         look.addView(btn("SPROG / LANGUAGE: " + Lang.name(), Theme.neutral) {
             Ui.pick(this, "Sprog / Language", Lang.names) { i -> Lang.set(this, Lang.codes[i]); recreate() }
         })

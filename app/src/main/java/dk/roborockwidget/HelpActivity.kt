@@ -9,7 +9,7 @@ class HelpActivity : Activity() {
         super.onCreate(b)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Theme.bg)
+            Theme.applyBg(this)
             setPadding(36, 80, 36, 60)
         }
         root.addView(Ui.title(this, "❓ HJÆLP"))
@@ -26,6 +26,6 @@ class HelpActivity : Activity() {
         root.addView(Ui.button(this, "LUK", Theme.neutral).apply {
             setOnClickListener { Fb.tap(this@HelpActivity); finish() }
         })
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.bg); addView(root) })
+        setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
     }
 }

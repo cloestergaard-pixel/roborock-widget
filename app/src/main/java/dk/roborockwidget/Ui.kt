@@ -24,7 +24,7 @@ import android.widget.TextView
 class RButton(ctx: Context) : Button(ctx) {
     override fun setBackgroundColor(color: Int) {
         background = Ui.rounded(color)
-        setTextColor(Ui.contrast(color))
+        setTextColor(Ui.contrast(Ui.effective(color)))
     }
 }
 
@@ -50,9 +50,23 @@ object Ui {
 
     private fun alpha(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a shl 24)
 
+    private fun tonal(bg: Int) = bg == Theme.accent && Theme.cur.accent2 != Theme.cur.accent
+
+    /** Farven, der bruges til at vælge tekstfarve (gennemsnit ved toning). */
+    fun effective(bg: Int): Int {
+        if (!tonal(bg)) return bg
+        val b = Theme.cur.accent2
+        return Color.rgb((Color.red(bg) + Color.red(b)) / 2, (Color.green(bg) + Color.green(b)) / 2, (Color.blue(bg) + Color.blue(b)) / 2)
+    }
+
+    private fun shape(c1: Int, c2: Int?, radius: Float): GradientDrawable =
+        if (c2 != null) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2)).apply { cornerRadius = radius }
+        else GradientDrawable().apply { setColor(c1); cornerRadius = radius }
+
     fun rounded(bg: Int, radius: Float = 30f): Drawable {
-        val normal = GradientDrawable().apply { setColor(bg); cornerRadius = radius }
-        val pressed = GradientDrawable().apply { setColor(darker(bg)); cornerRadius = radius; setStroke(6, Theme.text) }
+        val c2 = if (tonal(bg)) Theme.cur.accent2 else null
+        val normal = shape(bg, c2, radius)
+        val pressed = shape(darker(bg), c2?.let { darker(it) }, radius).apply { setStroke(6, Theme.text) }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
             addState(intArrayOf(), normal)
@@ -62,7 +76,7 @@ object Ui {
     fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = RButton(ctx).apply {
         text = Lang.tr(t)
         setBackgroundColor(bg)
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Theme.typeface()
         stateListAnimator = null
         maxLines = if (t.isBlank()) 3 else t.trim().split(Regex("\\s+")).size.coerceIn(1, 3)
         setPadding(28, 12, 28, 12)
@@ -85,11 +99,11 @@ object Ui {
     }
 
     fun label(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 22f; setTextColor(Theme.accent); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 34, 0, 8)
+        text = Lang.tr(t); textSize = 22f; setTextColor(Theme.accent); typeface = Theme.typeface(); setPadding(0, 34, 0, 8)
     }
 
     fun title(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 36f; setTextColor(Theme.accent); typeface = Typeface.DEFAULT_BOLD
+        text = Lang.tr(t); textSize = 36f; setTextColor(Theme.accent); typeface = Theme.typeface()
     }
 
     fun body(ctx: Context, t: String) = TextView(ctx).apply {
@@ -104,7 +118,7 @@ object Ui {
     /** Lille sektionsoverskrift. */
     fun section(ctx: Context, t: String) = TextView(ctx).apply {
         text = Lang.tr(t).uppercase(); textSize = 17f; letterSpacing = 0.12f
-        setTextColor(alpha(Theme.text, 190)); typeface = Typeface.DEFAULT_BOLD; setPadding(8, 44, 0, 4)
+        setTextColor(alpha(Theme.text, 190)); typeface = Theme.typeface(); setPadding(8, 44, 0, 4)
     }
 
     /** Kort med afrundede hjørner. */

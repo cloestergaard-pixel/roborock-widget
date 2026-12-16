@@ -144,8 +144,9 @@ class ResultActivity : Activity() {
             val gi = intent.getIntExtra("g", 0)
             val idx = intent.getIntExtra("idx", -1)
             val w = Cfg.load(p, id) ?: RoborockWidget.defaultConfig(p)
-            slot = w.groups.getOrNull(gi)?.slots?.getOrNull(idx)
-            duid = w.duid
+            val rb = intent.getStringExtra("duid")?.let { dd -> w.robots.firstOrNull { it.duid == dd } } ?: w.robots[0]
+            slot = rb.groups.getOrNull(gi)?.slots?.getOrNull(idx)
+            duid = rb.duid
             magnify = w.magnify
         }
         if (slot == null) { finish(); return }
