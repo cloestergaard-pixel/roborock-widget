@@ -55,6 +55,8 @@ class RoborockWidget : AppWidgetProvider() {
                     p.edit().putInt("pg_$id", next).apply()
                     Fb.tap(context, 60)
                     refresh(context, mgr, id)
+                    val g = Cfg.active(p, id, w).groups[next]
+                    speakNav(context, p, w, g.say.ifBlank { g.title.ifBlank { Lang.tr("Side") + " ${next + 1}" } })
                 }
             }
             ACTION_SWITCH -> {
@@ -66,9 +68,18 @@ class RoborockWidget : AppWidgetProvider() {
                     val name = Rr.devices(p).firstOrNull { it.duid == next.duid }?.name ?: ""
                     Toast.makeText(context, Lang.tr("Nu styrer du: ") + name, Toast.LENGTH_SHORT).show()
                     refresh(context, mgr, id)
+                    speakNav(context, p, w, Lang.tr("Nu styrer du: ") + name)
                 }
             }
         }
+    }
+
+    private fun speakNav(ctx: Context, p: android.content.SharedPreferences, w: Cfg.W, text: String) {
+        if (!w.speakNav || !p.getBoolean("speak", true)) return
+        val pending = goAsync()
+        Thread {
+            try { Alerts.speak(ctx, text, 8) } finally { pending.finish() }
+        }.start()
     }
 
     companion object {
@@ -80,6 +91,8 @@ class RoborockWidget : AppWidgetProvider() {
             R.layout.btn1, R.layout.btn2, R.layout.btn3, R.layout.btn4,
             R.layout.btn5, R.layout.btn6, R.layout.btn7, R.layout.btn8
         )
+        private val HDR_LAYOUTS = intArrayOf(R.layout.hdr1, R.layout.hdr2, R.layout.hdr3, R.layout.hdr4, R.layout.hdr5)
+        private val NAV_DP = intArrayOf(56, 72, 88, 104, 120)
         private val G_LAYOUTS = intArrayOf(
             R.layout.gbtn1, R.layout.gbtn2, R.layout.gbtn3, R.layout.gbtn4,
             R.layout.gbtn5, R.layout.gbtn6, R.layout.gbtn7, R.layout.gbtn8
@@ -186,8 +199,11 @@ class RoborockWidget : AppWidgetProvider() {
 
             v.removeAllViews(R.id.grid)
             var hdrDp = 0f
+            var hdrNav = 0f
+            var hdrTxt = 0f
             if (showHdr) {
-                val h = RemoteViews(ctx.packageName, R.layout.hdr)
+                val navIdx = w.navSize.coerceIn(1, 5) - 1
+                val h = RemoteViews(ctx.packageName, HDR_LAYOUTS[navIdx])
                 if (showSwitch) {
                     h.setViewVisibility(R.id.hsw, View.VISIBLE)
                     h.setOnClickPendingIntent(R.id.hsw, broadcast(ctx, ACTION_SWITCH, id, 0))
@@ -207,9 +223,14 @@ class RoborockWidget : AppWidgetProvider() {
                     parts.add((if (g.title.isNotBlank()) g.title else Lang.tr("Side") + " ${pg + 1}") + " " + dots)
                 }
                 h.setTextViewText(R.id.htitle, parts.joinToString(" · "))
-                h.setTextColor(R.id.htitle, Cfg.PANEL_VALUES[w.titleColor])
+                val pgG = if (pagesMode) groups[pg] else null
+                val tsp = if (pgG != null && pgG.titleSize > 0) pgG.titleSize.toFloat() else if (w.titleSize > 0 && !pagesMode) w.titleSize.toFloat() else 20f
+                h.setTextViewTextSize(R.id.htitle, TypedValue.COMPLEX_UNIT_SP, tsp)
+                h.setTextColor(R.id.htitle, Cfg.PANEL_VALUES[pgG?.titleColor ?: w.titleColor])
+                hdrNav = NAV_DP[navIdx] + 10f
+                hdrTxt = tsp * 1.4f + 10f
                 v.addView(R.id.grid, h)
-                hdrDp = 56f
+                hdrDp = maxOf(hdrNav, hdrTxt)
             }
 
             val shown: List<Pair<Int, Cfg.G>> =

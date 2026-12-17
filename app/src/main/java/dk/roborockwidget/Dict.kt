@@ -442,6 +442,17 @@ object Dict {
         "Skov" to Pair("Forest", "Wald"),
         "Grafit" to Pair("Graphite", "Graphit"),
         "Lavendel (lys)" to Pair("Lavender (light)", "Lavendel (hell)"),
-        "Mint (lys)" to Pair("Mint (light)", "Minze (hell)")
+        "Mint (lys)" to Pair("Mint (light)", "Minze (hell)"),
+        "Pilestørrelse" to Pair("Arrow size", "Pfeilgröße"),
+        "Lille" to Pair("Small", "Klein"),
+        "Stor" to Pair("Large", "Groß"),
+        "Større" to Pair("Larger", "Größer"),
+        "Størst" to Pair("Largest", "Am größten"),
+        "Enorm (48)" to Pair("Huge (48)", "Riesig (48)"),
+        "Kæmpe (56)" to Pair("Giant (56)", "Gigantisch (56)"),
+        "TALE VED SIDESKIFT" to Pair("SPEECH WHEN CHANGING PAGE", "SPRACHE BEIM SEITENWECHSEL"),
+        "Tale ved sideskift" to Pair("Speech when changing page", "Sprache beim Seitenwechsel"),
+        "Siger overskriften (eller din egen tekst), når du bladrer eller skifter støvsuger." to Pair("Says the heading (or your own text) when you flip a page or switch vacuum.", "Sagt die Überschrift (oder Ihren eigenen Text), wenn Sie blättern oder den Staubsauger wechseln."),
+        "Hvad skal siges ved sideskift? (tom = overskriften)" to Pair("What should be said when changing page? (empty = the heading)", "Was soll beim Seitenwechsel gesagt werden? (leer = Überschrift)")
     )
 }

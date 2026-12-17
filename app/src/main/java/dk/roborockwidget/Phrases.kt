@@ -80,5 +80,5 @@ object Phrases {
     }
 
     /** Teksten, når knappen er forstørret og venter på endnu et tryk. */
-    fun confirm(slot: Cfg.Slot): String = clean(slot.label) + Lang.tr(". Tryk igen for at aktivere, eller tryk på luk.")
+    fun confirm(slot: Cfg.Slot): String = clean(slot.say.ifBlank { slot.label }) + Lang.tr(". Tryk igen for at aktivere, eller tryk på luk.")
 }

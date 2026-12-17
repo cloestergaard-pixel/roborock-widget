@@ -13,7 +13,7 @@ class WidgetConfigActivity : Activity() {
     private class GS(
         var title: String = "", var showTitle: Boolean = false, var titleColor: Int = 6, var titleSize: Int = 0,
         var bg: Int = 0, var frame: Int = 6, var cols: Int = 2, var count: Int = 4,
-        var slots: MutableList<Cfg.Slot> = Cfg.defaults().toMutableList()
+        var slots: MutableList<Cfg.Slot> = Cfg.defaults().toMutableList(), var say: String = ""
     )
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -34,6 +34,8 @@ class WidgetConfigActivity : Activity() {
     private var pages = false
     private var switchBtn = false
     private var gradient = false
+    private var navSize = 3
+    private var speakNav = false
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
     private lateinit var root: LinearLayout
@@ -44,7 +46,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun newLayout(): ArrayList<GS> {
         val pg = Cfg.presetGroup(p.getInt("preset", 0))
-        return arrayListOf(GS(pg.title, pg.showTitle, pg.titleColor, pg.titleSize, pg.bg, pg.frame, pg.cols, pg.slots.size, pg.slots.toMutableList()))
+        return arrayListOf(GS(pg.title, pg.showTitle, pg.titleColor, pg.titleSize, pg.bg, pg.frame, pg.cols, pg.slots.size, pg.slots.toMutableList(), pg.say))
     }
 
     override fun onCreate(b: Bundle?) {
@@ -90,12 +92,13 @@ class WidgetConfigActivity : Activity() {
         magnify = w.magnify; title = w.title; showTitle = w.showTitle
         titleColor = w.titleColor; titleSize = w.titleSize; bg = w.bg; frame = w.frame; textSize = w.textSize
         pages = w.pages; switchBtn = w.switchBtn; gradient = w.gradient
+        navSize = w.navSize; speakNav = w.speakNav
         layouts.clear(); include.clear()
         for (r in w.robots) {
             val lst = ArrayList<GS>()
             for (g in r.groups) {
                 val gs = GS(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols,
-                    g.slots.size.coerceIn(1, Cfg.maxButtons(g.cols)), g.slots.toMutableList())
+                    g.slots.size.coerceIn(1, Cfg.maxButtons(g.cols)), g.slots.toMutableList(), g.say)
                 pad(gs)
                 lst.add(gs)
             }
@@ -241,6 +244,11 @@ class WidgetConfigActivity : Activity() {
                 add(Ui.label(this, "Hele widgetten"))
                 add(onOff("SIDER (BLAD MED PILE)", pages) { pages = !pages })
                 add(Ui.sub(this, "Hver gruppe bliver en side med egen overskrift. Brug pilene ◀ ▶ øverst til at bladre."))
+                add(choice("Pilestørrelse: " + Lang.tr(Cfg.NAV_NAMES[navSize - 1]), Theme.neutral) {
+                    Ui.pick(this, "Pilestørrelse", Cfg.NAV_NAMES) { i -> navSize = i + 1; build() }
+                })
+                add(onOff("TALE VED SIDESKIFT", speakNav) { speakNav = !speakNav })
+                add(Ui.sub(this, "Siger overskriften (eller din egen tekst), når du bladrer eller skifter støvsuger."))
                 add(onOff("TONEDE KNAPPER", gradient) { gradient = !gradient })
                 add(onOff("OVERSKRIFT", showTitle) { showTitle = !showTitle })
                 if (showTitle) {
@@ -299,6 +307,7 @@ class WidgetConfigActivity : Activity() {
                         add(sizeChoice("Størrelse", g.titleSize) { g.titleSize = it })
                         add(colorChoice("Overskriftens farve", g.titleColor) { g.titleColor = it })
                     }
+                    add(choice("Tale ved sideskift: " + g.say.ifBlank { "automatisk" }, Theme.neutral) { editGroupSay(g) })
                     add(colorChoice("Gruppens baggrund", g.bg) { g.bg = it })
                     add(colorChoice("Gruppens ramme", g.frame) { g.frame = it })
                     add(choice("Kolonner: ${g.cols}", Theme.neutral) {
@@ -326,6 +335,7 @@ class WidgetConfigActivity : Activity() {
                 add(choice(g.slots[i].label) { pickAction(gi, i) })
                 if (advanced) {
                     val key = "${devs[devIdx].duid}:$gi:$i"
+                    add(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
                     add(toggleMore(key, "⚙ MERE VALG"))
                     if (key in open) {
                         add(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
@@ -348,7 +358,6 @@ class WidgetConfigActivity : Activity() {
                                 build()
                             }
                         })
-                        add(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
                     }
                 }
             }
@@ -437,16 +446,27 @@ class WidgetConfigActivity : Activity() {
             .show()
     }
 
+    private fun editGroupSay(g: GS) {
+        val (box, input) = multiInput("Hvad skal siges ved sideskift? (tom = overskriften)", g.say)
+        AlertDialog.Builder(this, Theme.dialog)
+            .setTitle(Lang.tr("Tale ved sideskift"))
+            .setView(box)
+            .setPositiveButton(Lang.tr("GEM")) { _, _ -> g.say = input.text.toString().trim(); build() }
+            .setNeutralButton(Lang.tr("AUTOMATISK")) { _, _ -> g.say = ""; build() }
+            .setNegativeButton(Lang.tr("ANNULLER"), null)
+            .show()
+    }
+
     private fun save() {
         include.add(devs[devIdx].duid)
         val robots = devs.filter { it.duid in include }.map { dv ->
             val lst = layouts.getOrPut(dv.duid) { newLayout() }
             Cfg.R(dv.duid, lst.map { g ->
                 pad(g)
-                Cfg.G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols, g.slots.take(g.count))
+                Cfg.G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols, g.slots.take(g.count), g.say)
             })
         }
-        Cfg.save(p, widgetId, Cfg.W(robots, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize, pages, switchBtn, gradient))
+        Cfg.save(p, widgetId, Cfg.W(robots, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize, pages, switchBtn, gradient, navSize, speakNav))
         p.edit().putString("act_$widgetId", devs[devIdx].duid).putInt("pg_$widgetId", 0).apply()
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))

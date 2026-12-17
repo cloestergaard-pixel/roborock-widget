@@ -49,7 +49,7 @@ object Alerts {
     }
 
     /** Læser teksten højt (ikke når TalkBack er slået til, for den læser selv notifikationer op). */
-    fun speak(ctx: Context, text: String) {
+    fun speak(ctx: Context, text: String, timeoutSec: Long = 15) {
         try {
             val am = ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
             if (am.isTouchExplorationEnabled) return
@@ -68,7 +68,7 @@ object Alerts {
                     t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alert")
                 } else latch.countDown()
             }
-            latch.await(15, TimeUnit.SECONDS)
+            latch.await(timeoutSec, TimeUnit.SECONDS)
             try { holder[0]?.shutdown() } catch (_: Exception) {}
         } catch (_: Exception) {}
     }

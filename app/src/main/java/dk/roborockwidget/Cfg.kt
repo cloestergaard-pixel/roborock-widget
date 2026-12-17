@@ -17,7 +17,8 @@ object Cfg {
     /** En gruppe knapper med egen overskrift og egne farver. */
     class G(
         val title: String = "", val showTitle: Boolean = false, val titleColor: Int = 6, val titleSize: Int = 0,
-        val bg: Int = 0, val frame: Int = 6, val cols: Int = 2, val slots: List<Slot> = emptyList()
+        val bg: Int = 0, val frame: Int = 6, val cols: Int = 2, val slots: List<Slot> = emptyList(),
+        val say: String = ""
     )
 
     val COLOR_NAMES = listOf("Gul", "Cyan", "Grøn", "Orange", "Hvid", "Lyserød", "Lilla", "Rød", "Blå", "Lime")
@@ -33,7 +34,8 @@ object Cfg {
         val robots: List<R>, val magnify: Boolean = false,
         val title: String = "", val showTitle: Boolean = false, val titleColor: Int = 6, val titleSize: Int = 0,
         val bg: Int = 0, val frame: Int = 6, val textSize: Int = 0,
-        val pages: Boolean = false, val switchBtn: Boolean = false, val gradient: Boolean = false
+        val pages: Boolean = false, val switchBtn: Boolean = false, val gradient: Boolean = false,
+        val navSize: Int = 3, val speakNav: Boolean = false
     ) {
         fun robot(duid: String?): R = robots.firstOrNull { it.duid == duid } ?: robots[0]
     }
@@ -50,8 +52,9 @@ object Cfg {
         0xFF000000.toInt(), 0xFF222222.toInt(), 0xFF0A1F44.toInt(), 0xFF062A1A.toInt(), 0xFF3A0A0A.toInt(), 0xFFFFFFFF.toInt()
     ) + COLOR_VALUES
 
-    val TITLE_SIZE_NAMES = listOf("Lille (16)", "Mellem (20)", "Stor (26)", "Større (32)", "Meget stor (40)")
-    val TITLE_SIZE_VALUES = intArrayOf(16, 20, 26, 32, 40)
+    val TITLE_SIZE_NAMES = listOf("Lille (16)", "Mellem (20)", "Stor (26)", "Større (32)", "Meget stor (40)", "Enorm (48)", "Kæmpe (56)")
+    val TITLE_SIZE_VALUES = intArrayOf(16, 20, 26, 32, 40, 48, 56)
+    val NAV_NAMES = listOf("Lille", "Mellem", "Stor", "Større", "Størst")
     fun titleSizeName(v: Int): String = TITLE_SIZE_VALUES.indexOf(v).let { if (it >= 0) TITLE_SIZE_NAMES[it] else "$v" }
     const val MAX_GROUPS = 8
 
@@ -155,7 +158,7 @@ object Cfg {
             groups.add(G(
                 g.optString("t", ""), g.optBoolean("st", false), pc(g.optInt("tc", 6)), g.optInt("ts", 0),
                 pc(g.optInt("bg", 0)), pc(g.optInt("fr", 6)), g.optInt("cols", 2).coerceIn(1, 4),
-                parseSlots(g.getJSONArray("slots"))
+                parseSlots(g.getJSONArray("slots")), g.optString("say", "")
             ))
         }
         return groups
@@ -165,7 +168,7 @@ object Cfg {
         val ga = JSONArray()
         groups.forEach { g ->
             ga.put(JSONObject().put("t", g.title).put("st", g.showTitle).put("tc", g.titleColor).put("ts", g.titleSize)
-                .put("bg", g.bg).put("fr", g.frame).put("cols", g.cols).put("slots", slotsJson(g.slots)))
+                .put("bg", g.bg).put("fr", g.frame).put("cols", g.cols).put("say", g.say).put("slots", slotsJson(g.slots)))
         }
         return ga
     }
@@ -192,7 +195,8 @@ object Cfg {
                 robots, o.optBoolean("mag", false),
                 o.optString("title", ""), o.optBoolean("showTitle", false), pc(o.optInt("tc", 6)), o.optInt("ts", 0),
                 pc(o.optInt("bg", 0)), pc(o.optInt("fr", 6)), o.optInt("tsz", 0),
-                o.optBoolean("pages", false), o.optBoolean("sw", false), o.optBoolean("grad", false)
+                o.optBoolean("pages", false), o.optBoolean("sw", false), o.optBoolean("grad", false),
+                o.optInt("nav", 3).coerceIn(1, 5), o.optBoolean("spn", false)
             )
         } catch (e: Exception) { null }
     }
@@ -203,7 +207,8 @@ object Cfg {
         p.edit().putString("w_$id", JSONObject().put("robots", ra).put("mag", w.magnify)
             .put("title", w.title).put("showTitle", w.showTitle).put("tc", w.titleColor).put("ts", w.titleSize)
             .put("bg", w.bg).put("fr", w.frame).put("tsz", w.textSize)
-            .put("pages", w.pages).put("sw", w.switchBtn).put("grad", w.gradient).toString()).apply()
+            .put("pages", w.pages).put("sw", w.switchBtn).put("grad", w.gradient)
+            .put("nav", w.navSize).put("spn", w.speakNav).toString()).apply()
     }
 
     fun remove(p: SharedPreferences, id: Int) {
