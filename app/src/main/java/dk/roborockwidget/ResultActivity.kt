@@ -216,10 +216,11 @@ class ResultActivity : Activity() {
                 if (my != gen) return@runOnUiThread
                 state = St.RESULT
                 val bad = res.startsWith("Fejl") || res.startsWith("Åbn appen") || res.startsWith("Log ind")
+                if (!bad) Monitor.boost(applicationContext)
                 frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
                 msg.text = Lang.tr(res)
                 announce(slot.label + ". " + res)
-                if (bad || slot.value == "get_status") say(res, false)
+                if (bad || slot.value == "get_status" || slot.value.startsWith("timers_")) say(res, false)
                 else if (slot.value.startsWith("cycle_")) say(res.replace(Regex("[■□]"), "").replace(": \n", ", ").replace("\n", ", "), false)
                 scheduleClose(if (bad) 9000 else 6000)
             }
@@ -270,6 +271,7 @@ class ResultActivity : Activity() {
         buttons.removeAllViews()
         msg.visibility = android.view.View.VISIBLE
         state = St.RESULT
+        if (!bad) Monitor.boost(applicationContext)
         title.text = Lang.tr(t)
         msg.text = Lang.tr(text)
         frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)

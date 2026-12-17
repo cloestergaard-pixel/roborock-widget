@@ -21,6 +21,7 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
+        Monitor.schedule(this)
         if (!p.getBoolean("wizard_done", false) && Rr.devices(p).isEmpty() && b == null) {
             startActivity(Intent(this, WizardActivity::class.java))
         }
@@ -41,7 +42,16 @@ class MainActivity : Activity() {
 
     private fun onOff(label: String, key: String, def: Boolean) =
         btn("$label: " + if (p.getBoolean(key, def)) "TIL" else "FRA", if (p.getBoolean(key, def)) Ui.GREEN else Ui.RED) {
-            p.edit().putBoolean(key, !p.getBoolean(key, def)).apply(); build()
+            val nv = !p.getBoolean(key, def)
+            p.edit().putBoolean(key, nv).apply()
+            if (key == "alerts") {
+                if (nv && android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 3)
+                }
+                Monitor.schedule(this)
+            }
+            build()
         }
 
     private fun build() {
@@ -101,6 +111,20 @@ class MainActivity : Activity() {
         snd.addView(onOff("LYD OG VIBRATION", "fb", true))
         snd.addView(btn("TEST VIBRATION", Theme.neutral) { note = Fb.test(this); build() })
         root.addView(snd)
+
+        root.addView(Ui.section(this, "Notifikationer"))
+        val al = Ui.card(this)
+        al.addView(onOff("NOTIFIKATIONER", "alerts", true))
+        al.addView(onOff("Når rengøringen er færdig", "al_done", true))
+        al.addView(onOff("Når den sidder fast eller har en fejl", "al_err", true))
+        al.addView(onOff("Når batteriet er lavt", "al_batt", true))
+        al.addView(onOff("Når støvsugeren ikke svarer", "al_off", true))
+        al.addView(onOff("TALE VED NOTIFIKATIONER", "al_speak", false))
+        al.addView(btn("SEND TEST-NOTIFIKATION", Theme.neutral) {
+            Alerts.notify(this, 9001, "🔔", "Test af notifikation", "Sådan ser en notifikation ud.")
+        })
+        al.addView(Ui.sub(this, "Tjekker hvert 15. minut, mens telefonen har internet. Stor tekst bruges med høj kontrast-skins."))
+        root.addView(al)
 
         root.addView(Ui.section(this, "Avanceret"))
         val adv = Ui.card(this)

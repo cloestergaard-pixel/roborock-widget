@@ -24,6 +24,11 @@ object Lang {
 
     private class Rule(val re: Regex, val en: String, val de: String)
     private val RULES = listOf(
+        Rule(Regex("^SIDE (\\d+)(.*)$"), "PAGE $1$2", "SEITE $1$2"),
+        Rule(Regex("^Batteriet er lavt: (\\d+)%$"), "The battery is low: $1%", "Akku schwach: $1%"),
+        Rule(Regex("^Batteriet er på (\\d+)%$"), "The battery is at $1%", "Akku bei $1%"),
+        Rule(Regex("^(\\d+) planer?$"), "$1 schedules", "$1 Zeitpläne"),
+        Rule(Regex("^Fejlkode (\\d+)$"), "Error code $1", "Fehlercode $1"),
         Rule(Regex("^Trin (\\d+) af (\\d+)$"), "Step $1 of $2", "Schritt $1 von $2"),
         Rule(Regex("^Knap (\\d+)$"), "Button $1", "Taste $1"),
         Rule(Regex("^G(\\d+) Knap (\\d+)$"), "G$1 Button $2", "G$1 Taste $2"),

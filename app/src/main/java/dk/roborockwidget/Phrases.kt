@@ -21,7 +21,11 @@ object Phrases {
         "set_water_box_custom_mode|[202]" to "Vandmængde mellem",
         "set_water_box_custom_mode|[203]" to "Vandmængde høj",
         "cycle_fan" to "Skifter sugestyrke",
-        "cycle_water" to "Skifter vandmængde"
+        "cycle_water" to "Skifter vandmængde",
+        "timers_toggle" to "Skifter tidsplan",
+        "timers_on" to "Slår tidsplan til",
+        "timers_off" to "Slår tidsplan fra",
+        "timers_list" to "Henter tidsplaner"
     )
 
     private fun clean(s: String) = s.replace("×", " gange ").replace(Regex("\\s+"), " ").trim()

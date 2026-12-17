@@ -493,6 +493,7 @@ object Rr {
 
     /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
     fun command(p: SharedPreferences, duid: String, spec: String): String {
+        if (spec.startsWith("timers_")) return timersAction(p, duid, spec.removePrefix("timers_"))
         if (spec == "cycle_fan") return cycle(p, duid, true)
         if (spec == "cycle_water") return cycle(p, duid, false)
         val method = spec.substringBefore('|')
@@ -567,6 +568,68 @@ object Rr {
         val bars = "■".repeat(filled) + "□".repeat(total - filled)
         val name = (if (fan) FAN_NAMES else WATER_NAMES)[next]
         return (if (fan) "Sugestyrke" else "Vandmængde") + ": " + bars + "\n" + name + " ($filled af $total)" +
+            if (ok) "" else "\n(intet svar fra støvsugeren)"
+    }
+
+    // ---------- tidsplaner ----------
+    class Timer(val id: String, val on: Boolean, val cron: String)
+    class St(val state: Int, val battery: Int, val error: Int)
+
+    fun statusInfo(p: SharedPreferences, duid: String): St? {
+        val o = exchange(p, duid, "get_status", JSONArray(), 6)?.optJSONArray("result")?.optJSONObject(0) ?: return null
+        return St(o.optInt("state", -1), o.optInt("battery", -1), o.optInt("error_code", 0))
+    }
+
+    private fun getTimers(p: SharedPreferences, duid: String): List<Timer> {
+        val r = exchange(p, duid, "get_timer", JSONArray(), 6) ?: throw Exception("Intet svar fra støvsugeren")
+        var res = r.optJSONArray("result") ?: JSONArray()
+        if (res.length() == 1 && res.optJSONArray(0)?.optJSONArray(0) != null) res = res.optJSONArray(0)!!
+        val out = ArrayList<Timer>()
+        for (i in 0 until res.length()) {
+            val e = res.optJSONArray(i) ?: continue
+            val id = e.opt(0)?.toString() ?: continue
+            out.add(Timer(id, e.opt(1)?.toString() == "on", e.optJSONArray(2)?.optString(0) ?: ""))
+        }
+        return out
+    }
+
+    private fun cronText(cron: String): String {
+        val f = cron.trim().split(Regex("\\s+"))
+        if (f.size < 5) return cron
+        val m = f[0].toIntOrNull()
+        val h = f[1].toIntOrNull()
+        val time = if (m != null && h != null) String.format("%02d:%02d", h, m) else cron
+        val names = when (Lang.code) {
+            "en" -> listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+            "de" -> listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
+            else -> listOf("søn", "man", "tirs", "ons", "tors", "fre", "lør")
+        }
+        val daily = when (Lang.code) { "en" -> "every day"; "de" -> "täglich"; else -> "hver dag" }
+        val days = f[4]
+        val txt = if (days == "*") daily else {
+            val nums = days.split(",").mapNotNull { it.toIntOrNull() }.map { if (it == 7) 0 else it }.distinct().sorted()
+            when {
+                nums == listOf(1, 2, 3, 4, 5) -> names[1] + "–" + names[5]
+                nums == listOf(0, 6) -> names[6] + "–" + names[0]
+                nums.isEmpty() -> days
+                else -> nums.joinToString(", ") { names[it % 7] }
+            }
+        }
+        return "$time $txt"
+    }
+
+    /** Støvsugerens egne tidsplaner: list, on, off eller toggle. */
+    fun timersAction(p: SharedPreferences, duid: String, mode: String): String {
+        val list = getTimers(p, duid)
+        if (list.isEmpty()) return "Ingen tidsplaner fundet"
+        if (mode == "list") {
+            return "Tidsplaner\n" + list.joinToString("\n") { (if (it.on) "● " else "○ ") + cronText(it.cron) }
+        }
+        val target = when (mode) { "on" -> true; "off" -> false; else -> !list.any { it.on } }
+        val st = if (target) "on" else "off"
+        val r = exchangeSteps(p, duid, list.map { Pair("upd_timer", JSONArray().put(it.id).put(st)) }, 5)
+        val ok = r.all { it != null }
+        return (if (target) "Tidsplan slået til" else "Tidsplan slået fra") + "\n" + list.size + (if (list.size == 1) " plan" else " planer") +
             if (ok) "" else "\n(intet svar fra støvsugeren)"
     }
 }
