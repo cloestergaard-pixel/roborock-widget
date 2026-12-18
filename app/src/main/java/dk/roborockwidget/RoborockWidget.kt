@@ -83,7 +83,6 @@ class RoborockWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private val bmpCache = HashMap<String, Bitmap>()
         const val ACTION = "dk.roborockwidget.CMD"
         const val ACTION_PAGE = "dk.roborockwidget.PAGE"
         const val ACTION_SWITCH = "dk.roborockwidget.SWITCH"
@@ -238,8 +237,7 @@ class RoborockWidget : AppWidgetProvider() {
                 if (pagesMode) listOf(Pair(pg, groups[pg])) else groups.mapIndexed { i, g -> Pair(i, g) }
             val innerW = wdp - 16f
             val innerH = hdp - 16f - titleDp - hdrDp
-            if (bmpCache.size > 60) bmpCache.clear()
-            val cache = bmpCache
+            val cache = HashMap<String, Bitmap>()
             if (shown.size == 1) {
                 val (gi, g) = shown[0]
                 val rows = rowsOf(g)
@@ -311,7 +309,7 @@ class RoborockWidget : AppWidgetProvider() {
                         clickId = R.id.b
                     }
                     b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label.replace("\n", " "))
-                    val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    val intent = Intent(ctx, ResultActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         .setData(Uri.parse("rr://widget/$widgetId/$duid/$gi/$i"))
                         .putExtra("id", widgetId).putExtra("g", gi).putExtra("idx", i).putExtra("duid", duid)
                     b.setOnClickPendingIntent(

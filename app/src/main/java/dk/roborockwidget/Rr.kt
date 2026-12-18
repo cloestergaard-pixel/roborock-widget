@@ -454,7 +454,7 @@ object Rr {
             o.userName = user
             o.password = pass.toCharArray()
             o.isCleanSession = true
-            o.connectionTimeout = 6
+            o.connectionTimeout = 10
             o.keepAliveInterval = 30
             o.mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
             client.setCallback(object : MqttCallback {
@@ -471,15 +471,14 @@ object Rr {
             client.connect(o)
             client.subscribe(outTopic, 1)
             val out = ArrayList<JSONObject?>()
-            for ((si, step) in steps.withIndex()) {
-                val (method, params) = step
+            for ((method, params) in steps) {
                 val reqId = Random.nextInt(10000, 32768)
                 val latch = CountDownLatch(1)
                 latches[reqId] = latch
                 val m = MqttMessage(buildMessage(method, params, local, reqId))
                 m.qos = 1
                 client.publish(inTopic, m)
-                latch.await(if (si == steps.size - 1) waitSec else 2L, TimeUnit.SECONDS)
+                latch.await(waitSec, TimeUnit.SECONDS)
                 out.add(replies[reqId])
             }
             return out
@@ -499,7 +498,7 @@ object Rr {
         if (spec == "cycle_water") return cycle(p, duid, false)
         val method = spec.substringBefore('|')
         val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
-        val r = exchange(p, duid, method, params, 3)
+        val r = exchange(p, duid, method, params, 5)
         return if (r != null) describe(method, r) else "Sendt (intet svar)"
     }
 
@@ -539,7 +538,7 @@ object Rr {
         if (fan > 0) steps.add(Pair("set_custom_mode", JSONArray().put(fan)))
         if (water > 0) steps.add(Pair("set_water_box_custom_mode", JSONArray().put(water)))
         steps.add(Pair("app_segment_clean", segmentParams(ids, times)))
-        val r = exchangeSteps(p, duid, steps, 3)
+        val r = exchangeSteps(p, duid, steps, 5)
         val last = r.last() ?: return "Sendt (intet svar)"
         return describe("app_segment_clean", last)
     }

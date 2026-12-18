@@ -9,8 +9,13 @@ android {
         applicationId = "dk.roborockwidget"
         minSdk = 26
         targetSdk = 34
+<<<<<<< HEAD
         versionCode = 29
         versionName = "8.1b"
+=======
+        versionCode = 29
+        versionName = "8.1b"
+>>>>>>> parent of 00c4a75 (Skaerm blokerer ikke widget: luk-knap, kortere ventetid, billedcache)
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
