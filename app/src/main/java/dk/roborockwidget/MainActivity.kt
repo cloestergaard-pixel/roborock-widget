@@ -60,6 +60,15 @@ class MainActivity : Activity() {
         root.addView(Ui.title(this, "Roborock"))
         root.addView(Ui.sub(this, "Styr din støvsuger med store, tydelige knapper"))
 
+        val crash = CrashLog.last(this)
+        if (crash.isNotBlank()) {
+            val cc = Ui.card(this)
+            cc.addView(Ui.label(this, "⚠ Sidste fejl (send til udvikler)").apply { setPadding(0, 22, 0, 4) })
+            cc.addView(android.widget.TextView(this).apply { text = crash; textSize = 12f; setTextIsSelectable(true); setTextColor(android.graphics.Color.BLACK) })
+            cc.addView(btn("RYD FEJL", Theme.neutral) { CrashLog.clear(this); build() })
+            root.addView(cc)
+        }
+
         val devs = Rr.devices(p)
         val status = Ui.card(this)
         if (devs.isEmpty()) {

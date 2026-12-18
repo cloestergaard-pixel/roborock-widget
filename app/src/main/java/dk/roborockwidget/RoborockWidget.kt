@@ -41,6 +41,10 @@ class RoborockWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        try { handle(context, intent) } catch (t: Throwable) { CrashLog.save(context, t) }
+    }
+
+    private fun handle(context: Context, intent: Intent) {
         val id = intent.getIntExtra("id", -1)
         if (id < 0) return
         val p = context.getSharedPreferences("cfg", Context.MODE_PRIVATE)
@@ -76,10 +80,7 @@ class RoborockWidget : AppWidgetProvider() {
 
     private fun speakNav(ctx: Context, p: android.content.SharedPreferences, w: Cfg.W, text: String) {
         if (!w.speakNav || !p.getBoolean("speak", true)) return
-        val pending = goAsync()
-        Thread {
-            try { Alerts.speak(ctx, text, 8) } finally { pending.finish() }
-        }.start()
+        Alerts.speakQuick(ctx, text)
     }
 
     companion object {
@@ -266,7 +267,7 @@ class RoborockWidget : AppWidgetProvider() {
                     v.addView(R.id.grid, gv)
                 }
             }
-            mgr.updateAppWidget(id, v)
+            try { mgr.updateAppWidget(id, v) } catch (t: Throwable) { CrashLog.save(ctx, t) }
         }
 
         private fun fillButtons(

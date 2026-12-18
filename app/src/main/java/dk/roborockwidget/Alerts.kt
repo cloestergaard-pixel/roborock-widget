@@ -48,6 +48,37 @@ object Alerts {
         if (ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getBoolean("al_speak", false)) speak(ctx, "$t. $x")
     }
 
+    private var quickTts: TextToSpeech? = null
+    private var quickReady = false
+    private var quickPending: String? = null
+
+    /** Hurtig tale uden at vente: bruger én delt tale-motor og blokerer aldrig. */
+    fun speakQuick(ctx: Context, text: String) {
+        try {
+            val app = ctx.applicationContext
+            val am = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+            if (am.isTouchExplorationEnabled) return
+            val t = quickTts
+            if (t != null && quickReady) {
+                t.language = Lang.locale
+                t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav")
+                return
+            }
+            quickPending = text
+            if (t == null) {
+                quickTts = TextToSpeech(app) { st ->
+                    val e = quickTts
+                    if (st == TextToSpeech.SUCCESS && e != null) {
+                        quickReady = true
+                        e.language = Lang.locale
+                        quickPending?.let { e.speak(it, TextToSpeech.QUEUE_FLUSH, null, "nav") }
+                        quickPending = null
+                    } else { quickTts = null }
+                }
+            }
+        } catch (_: Throwable) { quickTts = null; quickReady = false }
+    }
+
     /** Læser teksten højt (ikke når TalkBack er slået til, for den læser selv notifikationer op). */
     fun speak(ctx: Context, text: String, timeoutSec: Long = 15) {
         try {
