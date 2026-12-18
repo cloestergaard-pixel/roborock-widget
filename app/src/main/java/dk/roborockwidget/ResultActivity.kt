@@ -65,7 +65,7 @@ class ResultActivity : Activity() {
             setPadding(40, 40, 40, 40)
             addView(panel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // Et tryk uden for feltet lukker uden at starte noget
-            setOnClickListener { if (state != St.SENDING) finish() }
+            setOnClickListener { finish() }
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(inner) })
         handle(intent)
@@ -202,6 +202,8 @@ class ResultActivity : Activity() {
         }
         if (slot.kind == "room") { handleRoom(slot, duid); return }
         state = St.SENDING
+        buttons.removeAllViews()
+        buttons.addView(Ui.button(this, "✖ LUK", Ui.YELLOW, 150).apply { setOnClickListener { finish() } })
         frame.setStroke(10, Ui.YELLOW)
         title.text = Lang.tr(slot.label)
         val phrase = slot.say.ifBlank { Phrases.spoken(slot) }
@@ -283,6 +285,7 @@ class ResultActivity : Activity() {
     private fun runRoom(slot: Cfg.Slot, sp: RoomSpec.S, mode: String, duid: String) {
         buttons.removeAllViews()
         state = St.SENDING
+        buttons.addView(Ui.button(this, "✖ LUK", Ui.YELLOW, 150).apply { setOnClickListener { finish() } })
         msg.visibility = android.view.View.VISIBLE
         frame.setStroke(10, Ui.YELLOW)
         title.text = Lang.tr(roomTitle(sp))
