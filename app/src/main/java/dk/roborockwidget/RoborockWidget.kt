@@ -267,6 +267,12 @@ class RoborockWidget : AppWidgetProvider() {
                     v.addView(R.id.grid, gv)
                 }
             }
+            val stxt = if (p.getBoolean("show_status", true)) StatusLine.text(p, robot.duid) else null
+            if (stxt != null) {
+                v.setViewVisibility(R.id.stat, View.VISIBLE)
+                v.setTextViewText(R.id.stat, stxt)
+                v.setTextColor(R.id.stat, Cfg.PANEL_VALUES[w.titleColor.coerceIn(0, Cfg.PANEL_VALUES.size - 1)])
+            }
             try { mgr.updateAppWidget(id, v) } catch (t: Throwable) { CrashLog.save(ctx, t) }
         }
 

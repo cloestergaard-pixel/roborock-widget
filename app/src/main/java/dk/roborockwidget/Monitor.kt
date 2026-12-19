@@ -69,6 +69,7 @@ object Monitor {
             }
             fails = 0
             offNotified = false
+            StatusLine.save(p, dv.duid, st.state, st.battery)
 
             if (p.getBoolean("al_done", true) && lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10) {
                 val bat = if (st.battery >= 0) "\nBatteriet er på ${st.battery}%" else ""
@@ -76,12 +77,12 @@ object Monitor {
             }
             if (p.getBoolean("al_err", true) && (st.error != 0 || st.state == 12) && st.error != lastErr) {
                 val title = if (st.error in ErrorCodes.STUCK) "Støvsugeren sidder fast" else "Støvsugeren har brug for hjælp"
-                Alerts.notify(ctx, base + 2, "⚠️", title, prefix + ErrorCodes.text(st.error))
+                Alerts.notify(ctx, base + 2, "⚠️", title, prefix + ErrorCodes.text(st.error), dv.duid)
             }
             val charging = st.state == 8 || st.state == 100
             if (p.getBoolean("al_batt", true)) {
                 if (st.battery in 0..20 && !charging && !low) {
-                    Alerts.notify(ctx, base + 3, "🔋", "Lavt batteri", prefix + "Batteriet er lavt: ${st.battery}%")
+                    Alerts.notify(ctx, base + 3, "🔋", "Lavt batteri", prefix + "Batteriet er lavt: ${st.battery}%", dv.duid)
                     low = true
                 }
                 if (st.battery >= 40 || charging) low = false
@@ -89,6 +90,7 @@ object Monitor {
             p.edit().putString(key, "${st.state},${st.battery},${st.error},${if (low) 1 else 0},0,0").apply()
             if (st.state in ACTIVE) anyActive = true
         }
+        StatusLine.refreshWidgets(ctx)
         if (anyActive) boost(ctx)
     }
 }

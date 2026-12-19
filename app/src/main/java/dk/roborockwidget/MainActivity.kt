@@ -44,6 +44,7 @@ class MainActivity : Activity() {
         btn("$label: " + if (p.getBoolean(key, def)) "TIL" else "FRA", if (p.getBoolean(key, def)) Ui.GREEN else Ui.RED) {
             val nv = !p.getBoolean(key, def)
             p.edit().putBoolean(key, nv).apply()
+            if (key == "show_status") StatusLine.refreshWidgets(this)
             if (key == "alerts") {
                 if (nv && android.os.Build.VERSION.SDK_INT >= 33 &&
                     checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -129,6 +130,7 @@ class MainActivity : Activity() {
         al.addView(onOff("Når batteriet er lavt", "al_batt", true))
         al.addView(onOff("Når støvsugeren ikke svarer", "al_off", true))
         al.addView(onOff("TALE VED NOTIFIKATIONER", "al_speak", false))
+        al.addView(onOff("STATUS PÅ WIDGET", "show_status", true))
         al.addView(btn("SEND TEST-NOTIFIKATION", Theme.neutral) {
             Alerts.notify(this, 9001, "🔔", "Test af notifikation", "Sådan ser en notifikation ud.")
         })

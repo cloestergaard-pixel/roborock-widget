@@ -22,7 +22,7 @@ object Alerts {
         nm.createNotificationChannel(NotificationChannel(CH, Lang.tr("Støvsugeren"), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    fun notify(ctx: Context, id: Int, icon: String, title: String, text: String) {
+    fun notify(ctx: Context, id: Int, icon: String, title: String, text: String, homeDuid: String? = null) {
         channel(ctx)
         val t = Lang.tr(title)
         val x = Lang.tr(text)
@@ -36,6 +36,11 @@ object Alerts {
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open)
+        if (homeDuid != null) {
+            val i = Intent(ctx, AlertActionReceiver::class.java).setAction("dk.roborockwidget.HOME").putExtra("duid", homeDuid).putExtra("nid", id)
+            val pi = PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.addAction(Notification.Action.Builder(null, "🏠 " + Lang.tr("SEND HJEM"), pi).build())
+        }
         if (Theme.elder) {
             val rv = RemoteViews(ctx.packageName, R.layout.notif_big)
             rv.setTextViewText(R.id.ntitle, full)
