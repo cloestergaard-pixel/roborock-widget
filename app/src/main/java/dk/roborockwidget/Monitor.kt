@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import kotlin.math.abs
+import org.json.JSONObject
 
 /** Tjekker støvsugerens status i baggrunden og sender notifikationer. */
 object Monitor {
@@ -34,8 +35,8 @@ object Monitor {
         val js = ctx.getSystemService(JobScheduler::class.java)
         js.schedule(
             JobInfo.Builder(2, ComponentName(ctx, StatusJob::class.java))
-                .setMinimumLatency(2 * 60 * 1000L)
-                .setOverrideDeadline(6 * 60 * 1000L)
+                .setMinimumLatency(60 * 1000L)
+                .setOverrideDeadline(3 * 60 * 1000L)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .build()
         )
@@ -70,19 +71,35 @@ object Monitor {
             fails = 0
             offNotified = false
             StatusLine.save(p, dv.duid, st.state, st.battery)
+            if (st.state in ACTIVE && (st.cleanSec > 0 || st.cleanM2 > 0)) p.edit().putString("lastclean_${dv.duid}", "${st.cleanSec},${st.cleanM2}").apply()
 
             if (p.getBoolean("al_done", true) && lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10) {
                 val bat = if (st.battery >= 0) "\nBatteriet er på ${st.battery}%" else ""
-                Alerts.notify(ctx, base + 1, "✅", "Rengøringen er færdig", prefix + "Støvsugeren er færdig med at rengøre." + bat)
+                val ct = p.getString("lastclean_${dv.duid}", null)?.split(",")
+                val sec = maxOf(st.cleanSec, ct?.getOrNull(0)?.toIntOrNull() ?: 0)
+                val m2 = maxOf(st.cleanM2, ct?.getOrNull(1)?.toIntOrNull() ?: 0)
+                val what = if (sec > 0) "\nDen rengjorde i ${maxOf(1, sec / 60)} min" + (if (m2 > 0) " og $m2 m²" else "") + "." else ""
+                Alerts.notify(ctx, base + 1, "✅", "Rengøringen er færdig", prefix + "Støvsugeren er færdig og kører hjem til laderen." + what + bat, dv.duid, false)
             }
             if (p.getBoolean("al_err", true) && (st.error != 0 || st.state == 12) && st.error != lastErr) {
-                val title = if (st.error in ErrorCodes.STUCK) "Støvsugeren sidder fast" else "Støvsugeren har brug for hjælp"
-                Alerts.notify(ctx, base + 2, "⚠️", title, prefix + ErrorCodes.text(st.error), dv.duid)
+                val stuck = st.error in ErrorCodes.STUCK
+                var where = ""
+                if (stuck) {
+                    try {
+                        val mp = Rr.fetchMap(p, dv.duid, 10)
+                        val rb = mp?.robot
+                        val id = if (mp != null && rb != null) mp.roomAt(rb[0], rb[1]) else null
+                        val nm = if (id != null) try { JSONObject(p.getString("seg_${dv.duid}", "{}") ?: "{}").optString(id.toString(), "") } catch (_: Exception) { "" } else ""
+                        if (nm.isNotEmpty()) where = "\nDen sidder fast i: $nm."
+                    } catch (_: Exception) {}
+                }
+                val title = if (stuck) "Støvsugeren sidder fast" else "Støvsugeren har brug for hjælp"
+                Alerts.notify(ctx, base + 2, "⚠️", title, prefix + ErrorCodes.text(st.error) + where, dv.duid, true)
             }
             val charging = st.state == 8 || st.state == 100
             if (p.getBoolean("al_batt", true)) {
                 if (st.battery in 0..20 && !charging && !low) {
-                    Alerts.notify(ctx, base + 3, "🔋", "Lavt batteri", prefix + "Batteriet er lavt: ${st.battery}%", dv.duid)
+                    Alerts.notify(ctx, base + 3, "🔋", "Lavt batteri", prefix + "Batteriet er lavt: ${st.battery}%", dv.duid, false)
                     low = true
                 }
                 if (st.battery >= 40 || charging) low = false

@@ -400,6 +400,7 @@ class WidgetConfigActivity : Activity() {
         add("Rengør rum (vælg ét eller flere rum og antal gange)") {
             RoomSetup.run(this, p, devs[devIdx]) { slot -> setSlot(gi, i, slot) }
         }
+        add("🗺 Kort (se støvsugeren og vælg rum)") { setSlot(gi, i, Cfg.Slot("🗺\nKort", "map", "")) }
         if (adv) {
             add("🎤 Mikrofon: talestyring (sig en kommando)") { setSlot(gi, i, Cfg.Slot("🎤", "voice", "")) }
         }

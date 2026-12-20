@@ -58,6 +58,7 @@ object Phrases {
             if (sp != null) return roomPhrase(sp.names, sp.times, if (sp.ask) null else sp.mode)
         }
         if (slot.kind == "voice") return "Jeg lytter"
+        if (slot.kind == "map") return "Åbner kortet"
         if (slot.kind == "room") {
             val sp = RoomSpec.parse(slot.value)
             if (sp != null) {

@@ -195,6 +195,11 @@ class ResultActivity : Activity() {
     private fun execute(slot: Cfg.Slot, duid: String, my: Int) {
         buttons.removeAllViews()
         msg.visibility = android.view.View.VISIBLE
+        if (slot.kind == "map") {
+            startActivity(Intent(this, MapActivity::class.java).putExtra("duid", duid))
+            finish()
+            return
+        }
         if (slot.kind == "voice") {
             startActivity(Intent(this, VoiceActivity::class.java))
             finish()

@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         } else {
             status.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
             status.addView(Ui.body(this, "Støvsugere: " + devs.joinToString(", ") { it.name }).apply { setPadding(0, 0, 0, 0) })
+            status.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
             status.addView(btn("OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Theme.neutral) { startActivity(Intent(this, WizardActivity::class.java)) })
         }
         root.addView(status)

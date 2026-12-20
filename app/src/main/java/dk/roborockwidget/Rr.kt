@@ -362,11 +362,12 @@ object Rr {
         return listOf(5, 6, 3, 7, 1, 2, 0, 4).map { hx[it] }.joinToString("")
     }
 
-    private fun buildMessage(method: String, params: JSONArray, localKey: String, reqId: Int): ByteArray {
+    private fun buildMessage(method: String, params: JSONArray, localKey: String, reqId: Int, extra: JSONObject? = null): ByteArray {
         val ts = System.currentTimeMillis() / 1000
         val seq = Random.nextInt(100000, 1000000)
         val r = Random.nextInt(10000, 100000)
         val inner = JSONObject().put("id", reqId).put("method", method).put("params", params)
+        if (extra != null) inner.put("security", extra)
         val payload = JSONObject().put("dps", JSONObject().put("101", inner.toString()))
             .put("t", ts).toString().toByteArray()
         val key = md5((encodeTs(ts) + localKey + SALT).toByteArray())
@@ -382,6 +383,112 @@ object Rr {
         crc.update(bb.array(), 0, bb.position())
         bb.putInt(crc.value.toInt())
         return bb.array()
+    }
+
+    private class Frame(val proto: Int, val seq: Int, val rnd: Int, val ts: Int, val payload: ByteArray)
+
+    /** Afkoder en rå besked (alle protokoller) og dekrypterer nyttelasten. */
+    private fun decodeFrame(data: ByteArray, localKey: String): Frame? {
+        try {
+            if (data.size < 3 + 4 + 4 + 4 + 2 + 2 + 4) return null
+            val bb = ByteBuffer.wrap(data)
+            bb.position(3)
+            val seq = bb.getInt(); val rn = bb.getInt()
+            val tsI = bb.getInt()
+            val ts = tsI.toLong() and 0xFFFFFFFFL
+            val proto = bb.getShort().toInt() and 0xFFFF
+            val len = bb.getShort().toInt() and 0xFFFF
+            if (len <= 0 || bb.remaining() < len + 4) return null
+            val ct = ByteArray(len)
+            bb.get(ct)
+            val key = md5((encodeTs(ts) + localKey + SALT).toByteArray())
+            val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
+            return Frame(proto, seq, rn, tsI, cipher.doFinal(ct))
+        } catch (e: Exception) { return null }
+    }
+
+    /** Henter kortet fra støvsugeren (kan komme i flere dele). */
+    fun fetchMap(p: SharedPreferences, duid: String, waitSec: Long = 14): RrMap? {
+        val u = p.getString("u", "") ?: ""
+        val s = p.getString("s", "") ?: ""
+        val k = p.getString("k", "") ?: ""
+        val mqtt = p.getString("mqtt", "") ?: ""
+        val local = devices(p).firstOrNull { it.duid == duid }?.localKey ?: ""
+        if (u.isEmpty() || duid.isEmpty() || local.isEmpty()) throw Exception("Åbn appen og log ind igen")
+        val uri = URI(mqtt)
+        val server = (if (uri.scheme == "ssl" || uri.scheme == "mqtts") "ssl" else "tcp") + "://" + uri.host + ":" + uri.port
+        val user = md5hex("$u:$k").substring(2, 10)
+        val pass = md5hex("$s:$k").substring(16)
+        val inTopic = "rr/m/i/$u/$user/$duid"
+        val outTopic = "rr/m/o/$u/$user/$duid"
+        val endpoint = b64(md5(k.toByteArray()).copyOfRange(8, 14))
+        val nonce = ByteArray(16).also { Random.nextBytes(it) }
+        val nonceHex = nonce.joinToString("") { "%02x".format(it) }
+        val endpointBytes = endpoint.toByteArray()
+        val parts = ConcurrentHashMap<Long, java.util.TreeMap<Int, Pair<Boolean, ByteArray>>>()
+        val result = AtomicReference<ByteArray?>(null)
+        val latch = CountDownLatch(1)
+
+        fun tryDecode(payload: ByteArray): ByteArray? {
+            if (payload.size < 24) return null
+            for (i in endpointBytes.indices) if (payload[i] != endpointBytes[i]) return null
+            val body = payload.copyOfRange(24, payload.size)
+            val c = Cipher.getInstance("AES/CBC/PKCS5Padding")
+            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(nonce, "AES"), javax.crypto.spec.IvParameterSpec(ByteArray(16)))
+            val dec = c.doFinal(body)
+            return java.util.zip.GZIPInputStream(dec.inputStream()).readBytes()
+        }
+
+        val client = MqttClient(server, rnd(16), MemoryPersistence())
+        try {
+            val o = MqttConnectOptions()
+            o.userName = user
+            o.password = pass.toCharArray()
+            o.isCleanSession = true
+            o.connectionTimeout = 10
+            o.keepAliveInterval = 30
+            o.mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
+            client.setCallback(object : MqttCallback {
+                override fun connectionLost(cause: Throwable?) {}
+                override fun messageArrived(topic: String?, message: MqttMessage?) {
+                    try {
+                        val f = message?.payload?.let { decodeFrame(it, local) } ?: return
+                        if (f.proto != 300 && f.proto != 301) return
+                        val key = (f.rnd.toLong() shl 32) xor (f.ts.toLong() and 0xFFFFFFFFL)
+                        val m = parts.getOrPut(key) { java.util.TreeMap() }
+                        synchronized(m) {
+                            m[f.seq] = Pair(f.proto == 301, f.payload)
+                            val last = m.lastEntry()
+                            if (last.value.first) {
+                                val seqs = m.keys.toList()
+                                val contiguous = seqs.zipWithNext().all { it.second == it.first + 1 }
+                                if (contiguous) {
+                                    val all = java.io.ByteArrayOutputStream()
+                                    for (v in m.values) all.write(v.second)
+                                    val d = tryDecode(all.toByteArray())
+                                    if (d != null) { result.set(d); latch.countDown() }
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+                override fun deliveryComplete(token: IMqttDeliveryToken?) {}
+            })
+            client.connect(o)
+            client.subscribe(outTopic, 1)
+            val reqId = Random.nextInt(10000, 32768)
+            val sec = JSONObject().put("endpoint", endpoint).put("nonce", nonceHex)
+            val m = MqttMessage(buildMessage("get_map_v1", JSONArray(), local, reqId, sec))
+            m.qos = 1
+            client.publish(inTopic, m)
+            latch.await(waitSec, TimeUnit.SECONDS)
+            val raw = result.get() ?: return null
+            return RrMap.parse(raw)
+        } finally {
+            try { client.disconnect() } catch (_: Exception) {}
+            try { client.close() } catch (_: Exception) {}
+        }
     }
 
     /** Afkoder et svar (protokol 102) fra støvsugeren. Returnerer det indre JSON-svar eller null. */
@@ -525,6 +632,10 @@ object Rr {
             val name = known.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
             out.add(Pair(seg, name))
         }
+        try {
+            val jo = JSONObject(); out.forEach { jo.put(it.first.toString(), it.second) }
+            p.edit().putString("seg_$duid", jo.toString()).apply()
+        } catch (_: Exception) {}
         return out
     }
 
@@ -573,11 +684,11 @@ object Rr {
 
     // ---------- tidsplaner ----------
     class Timer(val id: String, val on: Boolean, val cron: String)
-    class St(val state: Int, val battery: Int, val error: Int)
+    class St(val state: Int, val battery: Int, val error: Int, val cleanSec: Int = 0, val cleanM2: Int = 0)
 
     fun statusInfo(p: SharedPreferences, duid: String): St? {
         val o = exchange(p, duid, "get_status", JSONArray(), 6)?.optJSONArray("result")?.optJSONObject(0) ?: return null
-        return St(o.optInt("state", -1), o.optInt("battery", -1), o.optInt("error_code", 0))
+        return St(o.optInt("state", -1), o.optInt("battery", -1), o.optInt("error_code", 0), o.optInt("clean_time", 0), (o.optLong("clean_area", 0L) / 1000000L).toInt())
     }
 
     private fun getTimers(p: SharedPreferences, duid: String): List<Timer> {

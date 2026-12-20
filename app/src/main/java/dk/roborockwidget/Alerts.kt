@@ -22,7 +22,7 @@ object Alerts {
         nm.createNotificationChannel(NotificationChannel(CH, Lang.tr("Støvsugeren"), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    fun notify(ctx: Context, id: Int, icon: String, title: String, text: String, homeDuid: String? = null) {
+    fun notify(ctx: Context, id: Int, icon: String, title: String, text: String, homeDuid: String? = null, withHome: Boolean = true) {
         channel(ctx)
         val t = Lang.tr(title)
         val x = Lang.tr(text)
@@ -37,6 +37,11 @@ object Alerts {
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open)
         if (homeDuid != null) {
+            val mi = Intent(ctx, MapActivity::class.java).putExtra("duid", homeDuid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val mpi = PendingIntent.getActivity(ctx, id + 500000, mi, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.addAction(Notification.Action.Builder(null, "🗺 " + Lang.tr("SE KORT"), mpi).build())
+        }
+        if (homeDuid != null && withHome) {
             val i = Intent(ctx, AlertActionReceiver::class.java).setAction("dk.roborockwidget.HOME").putExtra("duid", homeDuid).putExtra("nid", id)
             val pi = PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             b.addAction(Notification.Action.Builder(null, "🏠 " + Lang.tr("SEND HJEM"), pi).build())
