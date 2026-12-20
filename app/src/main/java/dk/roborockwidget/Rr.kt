@@ -219,7 +219,11 @@ object Rr {
     fun roomNameList(p: SharedPreferences): List<String> {
         return try {
             val o = JSONObject(p.getString("rooms", "{}") ?: "{}")
-            o.keys().asSequence().map { o.optString(it, "") }.filter { it.isNotBlank() }.distinct().toList()
+            val base = o.keys().asSequence().map { o.optString(it, "") }.filter { it.isNotBlank() }.toList()
+            val custom = p.all.keys.filter { it.startsWith("mapname_") }.flatMap { k ->
+                try { val c = JSONObject(p.getString(k, "{}") ?: "{}"); c.keys().asSequence().map { c.optString(it) }.toList() } catch (_: Exception) { emptyList<String>() }
+            }
+            (base + custom).filter { it.isNotBlank() }.distinct()
         } catch (_: Exception) { emptyList() }
     }
 
@@ -610,6 +614,25 @@ object Rr {
     }
 
     /** Hent støvsugerens rum: (rum-nummer på kortet, navn). */
+    /** Egne navne på rum (rumnummer på kortet -> navn). */
+    fun customNames(p: SharedPreferences, duid: String): Map<Int, String> = try {
+        val o = JSONObject(p.getString("mapname_$duid", "{}") ?: "{}")
+        o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optString(k) } }.filter { it.second.isNotBlank() }.toMap()
+    } catch (_: Exception) { emptyMap() }
+
+    fun setCustomName(p: SharedPreferences, duid: String, seg: Int, name: String?) {
+        val o = try { JSONObject(p.getString("mapname_$duid", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        if (name.isNullOrBlank()) o.remove(seg.toString()) else o.put(seg.toString(), name.trim())
+        val e = p.edit().putString("mapname_$duid", o.toString())
+        try {
+            val sg = JSONObject(p.getString("seg_$duid", "{}") ?: "{}")
+            if (!name.isNullOrBlank()) sg.put(seg.toString(), name.trim())
+            else sg.remove(seg.toString())
+            e.putString("seg_$duid", sg.toString())
+        } catch (_: Exception) {}
+        e.apply()
+    }
+
     fun rooms(p: SharedPreferences, duid: String): List<Pair<Int, String>> {
         val r = exchange(p, duid, "get_room_mapping", JSONArray(), 8) ?: throw Exception("Intet svar fra støvsugeren")
         val res = r.optJSONArray("result") ?: JSONArray()
@@ -629,7 +652,7 @@ object Rr {
             val e = res.optJSONArray(i) ?: continue
             val seg = e.optInt(0, -1)
             if (seg < 0) continue
-            val name = known.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
+            val name = customNames(p, duid)[seg] ?: known.optString(e.opt(1)?.toString() ?: "", "").ifEmpty { "Rum $seg" }
             out.add(Pair(seg, name))
         }
         try {

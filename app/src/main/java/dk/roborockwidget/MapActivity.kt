@@ -62,7 +62,10 @@ class MapActivity : Activity() {
             btn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") }
         ))
         root.addView(row(
-            btn("SKJUL RUM", Theme.neutral) { hideDialog() },
+            btn("NAVNGIV RUM", Theme.neutral) { nameDialog() },
+            btn("SKJUL RUM", Theme.neutral) { hideDialog() }
+        ))
+        root.addView(row(
             btn("✖ LUK", Ui.RED) { finish() }
         ))
         setContentView(root)
@@ -73,8 +76,8 @@ class MapActivity : Activity() {
 
     private fun loadNames(): Map<Int, String> = try {
         val o = JSONObject(p.getString("seg_$duid", "{}") ?: "{}")
-        o.keys().asSequence().associate { it.toInt() to o.optString(it) }
-    } catch (_: Exception) { emptyMap() }
+        o.keys().asSequence().associate { it.toInt() to o.optString(it) } + Rr.customNames(p, duid)
+    } catch (_: Exception) { Rr.customNames(p, duid) }
 
     private fun idSet(key: String): MutableSet<Int> =
         (p.getString(key + duid, "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.toMutableSet()
@@ -176,6 +179,33 @@ class MapActivity : Activity() {
                 }.start()
             }
             .setNegativeButton(Lang.tr("NEJ"), null).show()
+    }
+
+    private fun nameDialog() {
+        val m = lastMap ?: run { Toast.makeText(this, Lang.tr("Intet kort endnu"), Toast.LENGTH_SHORT).show(); return }
+        val ids = m.rooms.keys.filter { it in mv.visibleRooms() }.sorted()
+        if (ids.isEmpty()) return
+        // Er der valgt ét rum, navngives det direkte
+        val only = mv.selected.toList()
+        fun ask(id: Int) {
+            val input = Ui.input(this, "Navn på rummet", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+            input.setText(names[id] ?: "")
+            input.setSelection(input.text.length)
+            val box = LinearLayout(this).apply { setBackgroundColor(Theme.bg); setPadding(30, 30, 30, 10); addView(input) }
+            AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Navn på rummet"))
+                .setView(box)
+                .setPositiveButton("OK") { _, _ ->
+                    Rr.setCustomName(p, duid, id, input.text.toString())
+                    names = loadNames(); mv.setData(lastMap, names, hiddenSet(lastMap)); updateInfo()
+                }
+                .setNeutralButton(Lang.tr("NULSTIL")) { _, _ ->
+                    Rr.setCustomName(p, duid, id, null)
+                    names = loadNames(); mv.setData(lastMap, names, hiddenSet(lastMap)); updateInfo()
+                }
+                .setNegativeButton(Lang.tr("ANNULLER"), null).show()
+        }
+        if (only.size == 1) { ask(only[0]); return }
+        Ui.pick(this, "Hvilket rum vil du navngive?", ids.map { names[it] ?: (Lang.tr("Rum") + " $it") }) { w -> ask(ids[w]) }
     }
 
     private fun hideDialog() {

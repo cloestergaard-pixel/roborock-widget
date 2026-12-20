@@ -35,9 +35,15 @@ class MapView(ctx: Context) : View(ctx) {
     private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; style = Paint.Style.STROKE; color = Color.WHITE }
     private val bitmapPaint = Paint().apply { isFilterBitmap = false }
 
+    private var base = IntArray(0)          // farve pr. felt (rum markeres med 0)
+    private var roomOf = ShortArray(0)       // rumnummer pr. felt, -1 hvis ikke rum
+    private var bw = 0
+    private var bh = 0
+
     fun setData(m: RrMap?, nm: Map<Int, String>, hid: Set<Int>) {
         map = m; names = nm; hidden = hid
         selected.retainAll(visibleRooms().toSet())
+        prepare()
         rebuild()
         invalidate()
     }
@@ -49,33 +55,116 @@ class MapView(ctx: Context) : View(ctx) {
 
     private fun colorOf(id: Int): Int = if (id in selected) SEL else PALETTE[id % PALETTE.size]
 
+    private fun dilate(src: BooleanArray, w: Int, h: Int, r: Int): BooleanArray {
+        val tmp = BooleanArray(w * h)
+        for (y in 0 until h) {
+            var last = -1000
+            for (x in 0 until w) { if (src[y * w + x]) last = x; if (x - last <= r) tmp[y * w + x] = true }
+            last = 100000
+            for (x in w - 1 downTo 0) { if (src[y * w + x]) last = x; if (last - x <= r) tmp[y * w + x] = true }
+        }
+        val out = BooleanArray(w * h)
+        for (x in 0 until w) {
+            var last = -1000
+            for (y in 0 until h) { if (tmp[y * w + x]) last = y; if (y - last <= r) out[y * w + x] = true }
+            last = 100000
+            for (y in h - 1 downTo 0) { if (tmp[y * w + x]) last = y; if (last - y <= r) out[y * w + x] = true }
+        }
+        return out
+    }
+
+    /** Rydder op: fjerner småprikker (forhindringer) og skjulte rum. */
+    private fun prepare() {
+        val m = map ?: run { base = IntArray(0); return }
+        val w = m.width; val h = m.height
+        bw = w; bh = h
+        val n = w * h
+        val FLOOR = 0xFFE0E0E0.toInt()
+        val WALL = Color.BLACK
+        // 0 = udenfor, 1 = væg/forhindring, 2 = gulv uden rum, 3 = rum
+        val kind = ByteArray(n)
+        val rid = ShortArray(n) { -1 }
+        for (i in 0 until n) {
+            val v = m.pix[i].toInt() and 0xFF
+            when {
+                v == 0 -> kind[i] = 0
+                v == 0xFF -> kind[i] = 2
+                (v and 7) == 7 -> { kind[i] = 3; rid[i] = (v shr 3).toShort() }
+                (v and 7) == 1 || v == 1 || (v and 7) == 0 -> kind[i] = 1
+                else -> kind[i] = 2
+            }
+        }
+        // Små klatter af væg/forhindring fjernes (prikker inde i rum)
+        val seen = BooleanArray(n)
+        val stack = IntArray(n)
+        for (s0 in 0 until n) {
+            if (kind[s0] != 1.toByte() || seen[s0]) continue
+            var sp = 0; var cnt = 0
+            val comp = ArrayList<Int>()
+            stack[sp++] = s0; seen[s0] = true
+            var minX = w; var maxX = 0; var minY = h; var maxY = 0
+            while (sp > 0) {
+                val c = stack[--sp]; cnt++
+                if (cnt <= 4000) comp.add(c)
+                val cx = c % w; val cy = c / w
+                if (cx < minX) minX = cx; if (cx > maxX) maxX = cx; if (cy < minY) minY = cy; if (cy > maxY) maxY = cy
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    val nx = cx + dx; val ny = cy + dy
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                    val ni = ny * w + nx
+                    if (kind[ni] == 1.toByte() && !seen[ni]) { seen[ni] = true; stack[sp++] = ni }
+                }
+            }
+            val small = cnt < 120 && (maxX - minX) < 25 && (maxY - minY) < 25
+            if (small) {
+                for (c in comp) {
+                    // tag nærmeste rum/gulv
+                    var best = -1
+                    loop@ for (r in 1..4) for (dy in -r..r) for (dx in -r..r) {
+                        val nx = c % w + dx; val ny = c / w + dy
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                        val ni = ny * w + nx
+                        if (kind[ni] == 3.toByte() || kind[ni] == 2.toByte()) { best = ni; break@loop }
+                    }
+                    if (best >= 0) { kind[c] = kind[best]; rid[c] = rid[best] } else kind[c] = 0
+                }
+            }
+        }
+        // Skjulte rum fjernes helt, også deres vægge
+        if (hidden.isNotEmpty()) {
+            val hm = BooleanArray(n); val vm = BooleanArray(n)
+            for (i in 0 until n) {
+                if (kind[i] == 3.toByte()) { if (rid[i].toInt() in hidden) hm[i] = true else vm[i] = true }
+                else if (kind[i] == 2.toByte()) vm[i] = true
+            }
+            val nearH = dilate(hm, w, h, 3)
+            val nearV = dilate(vm, w, h, 3)
+            for (i in 0 until n) {
+                if (hm[i]) { kind[i] = 0; rid[i] = -1 }
+                else if (kind[i] == 1.toByte() && nearH[i] && !nearV[i]) kind[i] = 0
+            }
+        }
+        base = IntArray(n)
+        for (i in 0 until n) base[i] = when (kind[i].toInt()) { 0 -> Color.WHITE; 1 -> WALL; 2 -> FLOOR; else -> 0 }
+        roomOf = rid
+    }
+
     private fun rebuild() {
         val m = map ?: run { bmp = null; return }
-        val w = m.width; val h = m.height
-        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+        if (base.size != bw * bh || base.isEmpty()) { bmp = null; return }
+        val w = bw; val h = bh
         val px = IntArray(w * h)
+        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
         for (y in 0 until h) for (x in 0 until w) {
-            val v = m.pix[y * w + x].toInt() and 0xFF
-            var c = Color.WHITE
-            when {
-                v == 0 -> c = Color.WHITE
-                v == 1 -> c = Color.BLACK
-                v == 0xFF -> c = 0xFFE0E0E0.toInt()
-                (v and 7) == 7 -> {
-                    val id = v shr 3
-                    c = if (id in hidden) Color.WHITE else colorOf(id)
-                }
-                (v and 7) == 1 -> c = Color.BLACK
-                (v and 7) == 0 -> c = 0xFF424242.toInt()
-                else -> c = 0xFFE0E0E0.toInt()
-            }
-            px[y * w + x] = c
+            val i = y * w + x
+            val c = if (base[i] == 0) colorOf(roomOf[i].toInt()) else base[i]
+            px[i] = c
             if (c != Color.WHITE) {
                 if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
             }
         }
         if (x1 < 0) { bmp = null; return }
-        // Vis også robotten og stien
         fun ext(p: FloatArray?) { if (p == null) return
             x0 = minOf(x0, p[0].toInt() - 4); x1 = maxOf(x1, p[0].toInt() + 4)
             y0 = minOf(y0, p[1].toInt() - 4); y1 = maxOf(y1, p[1].toInt() + 4) }
