@@ -88,6 +88,7 @@ class MainActivity : Activity() {
         val how = Ui.card(this)
         how.addView(Ui.label(this, "Tilføj widget").apply { setPadding(0, 22, 0, 4) })
         how.addView(Ui.body(this, "Hold fingeren på hjemmeskærmen, vælg Widgets og derefter Roborock. Hver widget får sine egne indstillinger.").apply { setPadding(0, 0, 0, 0) })
+        how.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })
         root.addView(how)
 
         if (note.isNotEmpty()) {
@@ -170,6 +171,7 @@ class MainActivity : Activity() {
             c.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
         }
         root.addView(c)
+        root.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })
         root.addView(btn("🔒 LÅS OP OPSÆTNING", Theme.neutral) {
             Ui.askText(this, "Skriv koden for at låse op", "Kode", "") { code ->
                 if (code.trim() == (p.getString("lockpin", "") ?: "")) {
@@ -177,6 +179,15 @@ class MainActivity : Activity() {
                 } else Toast.makeText(this, Lang.tr("Forkert kode"), Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+    private fun pinWidget() {
+        try {
+            val m = android.appwidget.AppWidgetManager.getInstance(this)
+            if (m.isRequestPinAppWidgetSupported) {
+                m.requestPinAppWidget(android.content.ComponentName(this, RoborockWidget::class.java), null, null)
+            } else { note = Lang.tr("Din telefon kan ikke gøre det automatisk. Hold fingeren på hjemmeskærmen og vælg Widgets."); build() }
+        } catch (e: Exception) { note = Lang.tr("Fejl") + ": " + (e.message ?: ""); build() }
     }
 
     private fun exportFlow() {

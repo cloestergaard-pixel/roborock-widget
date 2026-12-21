@@ -9,6 +9,8 @@ object Dict {
         "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre." to Pair("Simple setup: choose vacuum, number of buttons and what each button does.", "Einfache Einrichtung: Staubsauger, Anzahl der Tasten und Funktion jeder Taste wählen."),
         "KOPIÉR FRA EN ANDEN WIDGET" to Pair("COPY FROM ANOTHER WIDGET", "VON ANDEREM WIDGET KOPIEREN"),
         "Støvsuger" to Pair("Vacuum", "Staubsauger"),
+        "➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN" to Pair("➕ PUT A WIDGET ON THE HOME SCREEN", "➕ WIDGET AUF DEN STARTBILDSCHIRM LEGEN"),
+        "Din telefon kan ikke gøre det automatisk. Hold fingeren på hjemmeskærmen og vælg Widgets." to Pair("Your phone cannot do this automatically. Hold your finger on the home screen and choose Widgets.", "Ihr Telefon kann das nicht automatisch. Finger auf dem Startbildschirm halten und Widgets wählen."),
         "Overfør opsætning til en anden telefon" to Pair("Transfer setup to another phone", "Einrichtung auf ein anderes Telefon übertragen"),
         "Lav opsætningen på denne telefon, gem den som en fil, og hent den på en anden telefon. Filen kan også låse den anden telefon, så opsætningen ikke kan ændres ved en fejl." to Pair("Set things up on this phone, save it as a file and load it on another phone. The file can also lock the other phone so the setup cannot be changed by mistake.", "Richten Sie alles auf diesem Telefon ein, speichern Sie es als Datei und laden Sie es auf einem anderen Telefon. Die Datei kann das andere Telefon auch sperren, damit die Einrichtung nicht versehentlich geändert wird."),
         "📤 EKSPORTÉR OPSÆTNING" to Pair("📤 EXPORT SETUP", "📤 EINRICHTUNG EXPORTIEREN"),

@@ -16,6 +16,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - name: Færdig opsætning (valgfri)
+        run: |
+          if [ -f presets/preset.json ]; then mkdir -p app/src/main/assets && cp presets/preset.json app/src/main/assets/preset.json; fi
       - name: Build
         run: |
           gradle assembleDebug --console=plain > build.log 2>&1 || { grep -E '^e: |error: |AAPT|What went wrong' -A2 build.log | head -60 | sed 's/^/::error::/'; exit 1; }
@@ -24,4 +27,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Roborock-widget.apk
-          gh release create "v${{ github.run_number }}" Roborock-widget.apk --title "Roborock widget" --notes "Installer Roborock-widget.apk"
+          gh release create "v${{ github.run_number }}" Roborock-widget.apk --title "$( [ -f presets/preset.json ] && echo Færdig opsætning || echo Roborock widget )" --notes "Installer Roborock-widget.apk"

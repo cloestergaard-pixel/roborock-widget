@@ -34,6 +34,16 @@ object Backup {
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, RoborockWidget::class.java)).sorted()
     } catch (_: Exception) { emptyList() }
 
+    /** Færdig opsætning bygget ind i selve appen (assets/preset.json): hentes automatisk første gang. */
+    fun applyPreset(ctx: Context) {
+        val txt = try { ctx.assets.open("preset.json").use { String(it.readBytes()) } } catch (_: Exception) { return }
+        val p = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        val id = txt.hashCode().toString()
+        if (p.getString("preset_id", "") == id) return
+        import(ctx, p, txt)
+        p.edit().putString("preset_id", id).apply()
+    }
+
     fun export(ctx: Context, p: SharedPreferences, withLogin: Boolean, pin: String?): String {
         val prefs = JSONObject()
         for ((k, v) in p.all) {
