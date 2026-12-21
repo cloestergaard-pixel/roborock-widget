@@ -70,6 +70,8 @@ class MainActivity : Activity() {
             root.addView(cc)
         }
 
+        if (Backup.locked(p)) { buildLocked(); return }
+
         val devs = Rr.devices(p)
         val status = Ui.card(this)
         if (devs.isEmpty()) {
@@ -145,6 +147,95 @@ class MainActivity : Activity() {
         adv.addView(btn("🎤 TALESTYRING", Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
         root.addView(adv)
 
+        root.addView(Ui.section(this, "Overfør opsætning til en anden telefon"))
+        val tr = Ui.card(this)
+        tr.addView(Ui.sub(this, "Lav opsætningen på denne telefon, gem den som en fil, og hent den på en anden telefon. Filen kan også låse den anden telefon, så opsætningen ikke kan ændres ved en fejl."))
+        tr.addView(btn("📤 EKSPORTÉR OPSÆTNING", Ui.GREEN) { exportFlow() })
+        tr.addView(btn("📥 IMPORTÉR OPSÆTNING", Theme.neutral) { pickImport() })
+        root.addView(tr)
+
         root.addView(btn("❓ HJÆLP", Theme.neutral) { startActivity(Intent(this, HelpActivity::class.java)) })
+    }
+
+    /** Låst telefon: kun det nødvendige, store knapper og ingen indstillinger. */
+    private fun buildLocked() {
+        val devs = Rr.devices(p)
+        val c = Ui.card(this)
+        if (devs.isEmpty()) {
+            c.addView(Ui.body(this, "Du skal logge ind med Roborock-kontoen, før det virker.").apply { setPadding(0, 22, 0, 0) })
+            c.addView(btn("LOG IND", Ui.GREEN) { startActivity(Intent(this, WizardActivity::class.java).putExtra("step", 1).putExtra("relogin", true)) })
+        } else {
+            c.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
+            c.addView(Ui.body(this, "Tilføj en widget: hold fingeren på hjemmeskærmen, vælg Widgets og derefter Roborock.").apply { setPadding(0, 0, 0, 0) })
+            c.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
+        }
+        root.addView(c)
+        root.addView(btn("🔒 LÅS OP OPSÆTNING", Theme.neutral) {
+            Ui.askText(this, "Skriv koden for at låse op", "Kode", "") { code ->
+                if (code.trim() == (p.getString("lockpin", "") ?: "")) {
+                    p.edit().putBoolean("locked", false).apply(); build()
+                } else Toast.makeText(this, Lang.tr("Forkert kode"), Toast.LENGTH_LONG).show()
+            }
+        })
+    }
+
+    private fun exportFlow() {
+        Ui.pick(this, "Skal dit login med i filen?", listOf(
+            "JA – den anden telefon er klar med det samme (filen skal holdes privat)",
+            "NEJ – man skal selv logge ind på den anden telefon"
+        )) { w ->
+            val withLogin = (w == 0)
+            Ui.pick(this, "Skal opsætningen låses på den anden telefon?", listOf(
+                "NEJ – den kan ændres frit",
+                "JA – den kan ikke ændres uden en kode"
+            )) { l ->
+                if (l == 0) doExport(withLogin, null)
+                else Ui.askText(this, "Vælg en kode (fx 4 tal). Du skal bruge den til at låse op.", "Kode", "") { code -> doExport(withLogin, code.trim()) }
+            }
+        }
+    }
+
+    private fun doExport(withLogin: Boolean, pin: String?) {
+        try {
+            val text = Backup.export(this, p, withLogin, pin)
+            val name = "Roborock-opsaetning-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw Exception("Kunne ikke gemme filen")
+            contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+            note = Lang.tr("Filen er gemt i Overførsler (Downloads): ") + name
+            build()
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, Lang.tr("Send opsætningen til den anden telefon")))
+        } catch (e: Exception) {
+            note = Lang.tr("Fejl") + ": " + (e.message ?: "")
+            build()
+        }
+    }
+
+    private fun pickImport() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+        try { startActivityForResult(i, 77) } catch (e: Exception) { note = Lang.tr("Kunne ikke åbne filvælgeren"); build() }
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req != 77 || res != RESULT_OK) return
+        val uri = data?.data ?: return
+        val text = try { contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) } } catch (e: Exception) { note = Lang.tr("Kunne ikke læse filen"); build(); return }
+        android.app.AlertDialog.Builder(this, Theme.dialog)
+            .setTitle(Lang.tr("Hent opsætningen?"))
+            .setMessage(Lang.tr("Den erstatter opsætningen på denne telefon."))
+            .setPositiveButton(Lang.tr("JA, HENT")) { _, _ ->
+                note = Lang.tr(Backup.import(this, p, text))
+                recreate()
+            }
+            .setNegativeButton(Lang.tr("ANNULLER"), null).show()
     }
 }

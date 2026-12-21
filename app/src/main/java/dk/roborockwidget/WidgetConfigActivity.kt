@@ -55,6 +55,40 @@ class WidgetConfigActivity : Activity() {
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         p = getSharedPreferences("cfg", MODE_PRIVATE)
         devs = Rr.devices(p)
+        run {
+            val tpls = Backup.templates(p)
+            val existing = Cfg.load(p, widgetId)
+            val locked = Backup.locked(p)
+            if (locked && (existing != null || tpls.isNotEmpty())) {
+                if (existing != null) {
+                    // låst: kan ikke ændres. Widgetten bliver bare stående
+                    Toast.makeText(this, Lang.tr("Opsætningen er låst. Lås op i appen for at ændre."), Toast.LENGTH_LONG).show()
+                    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)); finish(); return
+                }
+            }
+            if (existing == null && tpls.isNotEmpty() && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                val names = tpls.mapIndexed { i, t -> Backup.templateName(t, i) }.toMutableList()
+                if (!locked) names.add(Lang.tr("Lav selv en ny"))
+                val done = { idx: Int ->
+                    p.edit().putString("w_$widgetId", tpls[idx]).apply()
+                    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                    RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
+                    finish()
+                }
+                if (names.size == 1 && locked) { done(0); return }
+                setContentView(android.widget.FrameLayout(this).also { Theme.applyBg(it) })
+                AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vælg en færdig widget"))
+                    .setItems(names.map { Lang.tr(it) }.toTypedArray()) { _, w ->
+                        if (w < tpls.size) done(w) else startManual()
+                    }
+                    .setOnCancelListener { finish() }.show()
+                return
+            }
+        }
+        startManual()
+    }
+
+    private fun startManual() {
         val old = Cfg.load(p, widgetId)
         if (old != null) applyConfig(old) else {
             val t = Theme.cur
