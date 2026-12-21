@@ -35,13 +35,28 @@ object Backup {
     } catch (_: Exception) { emptyList() }
 
     /** Færdig opsætning bygget ind i selve appen (assets/preset.json): hentes automatisk første gang. */
-    fun applyPreset(ctx: Context) {
-        val txt = try { ctx.assets.open("preset.json").use { String(it.readBytes()) } } catch (_: Exception) { return }
+    private fun presetText(ctx: Context): String? = try { ctx.assets.open("preset.json").use { String(it.readBytes()) } } catch (_: Exception) { null }
+
+    /** Er der en færdig opsætning i filen, som endnu ikke er hentet eller afvist? */
+    fun presetPending(ctx: Context, p: SharedPreferences): Boolean {
+        val txt = presetText(ctx) ?: return false
+        return p.getString("preset_id", "") != txt.hashCode().toString()
+    }
+
+    /** På en ny telefon hentes opsætningen automatisk. Findes der allerede widgets, spørges brugeren først. */
+    fun applyPreset(ctx: Context, force: Boolean = false) {
+        val txt = presetText(ctx) ?: return
         val p = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         val id = txt.hashCode().toString()
         if (p.getString("preset_id", "") == id) return
+        if (!force && p.all.keys.any { it.startsWith("w_") }) return
         import(ctx, p, txt)
         p.edit().putString("preset_id", id).apply()
+    }
+
+    fun declinePreset(ctx: Context) {
+        val txt = presetText(ctx) ?: return
+        ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putString("preset_id", txt.hashCode().toString()).apply()
     }
 
     fun export(ctx: Context, p: SharedPreferences, withLogin: Boolean, pin: String?): String {

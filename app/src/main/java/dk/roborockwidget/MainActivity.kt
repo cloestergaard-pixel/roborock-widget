@@ -22,6 +22,14 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
         Monitor.schedule(this)
+        if (Backup.presetPending(this, p)) {
+            android.app.AlertDialog.Builder(this, Theme.dialog)
+                .setTitle(Lang.tr("Færdig opsætning fundet"))
+                .setMessage(Lang.tr("Denne installationsfil indeholder en færdig opsætning. Skal den erstatte den opsætning, der er på telefonen nu? Dit nuværende login beholdes, hvis filen ikke har et."))
+                .setPositiveButton(Lang.tr("JA, ERSTAT")) { _, _ -> Backup.applyPreset(this, true); recreate() }
+                .setNegativeButton(Lang.tr("NEJ, BEHOLD MIN")) { _, _ -> Backup.declinePreset(this) }
+                .setCancelable(false).show()
+        }
         if (!p.getBoolean("wizard_done", false) && Rr.devices(p).isEmpty() && b == null) {
             startActivity(Intent(this, WizardActivity::class.java))
         }
