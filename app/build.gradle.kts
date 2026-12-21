@@ -9,8 +9,8 @@ android {
         applicationId = "dk.roborockwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "9.3"
+        versionCode = 36
+        versionName = "9.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -32,4 +32,5 @@ android {
 }
 dependencies {
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
+    implementation("com.android.tools.build:apksig:8.5.2")
 }

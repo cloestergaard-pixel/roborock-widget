@@ -151,7 +151,8 @@ class MainActivity : Activity() {
         root.addView(Ui.section(this, "Overfør opsætning til en anden telefon"))
         val tr = Ui.card(this)
         tr.addView(Ui.sub(this, "Lav opsætningen på denne telefon, gem den som en fil, og hent den på en anden telefon. Filen kan også låse den anden telefon, så opsætningen ikke kan ændres ved en fejl."))
-        tr.addView(btn("📤 EKSPORTÉR OPSÆTNING", Ui.GREEN) { exportFlow() })
+        tr.addView(btn("📦 LAV FÆRDIG INSTALLATIONSFIL (APK)", Ui.GREEN) { exportFlow(true) })
+        tr.addView(btn("📤 EKSPORTÉR OPSÆTNING (LILLE FIL)", Theme.neutral) { exportFlow(false) })
         tr.addView(btn("📥 IMPORTÉR OPSÆTNING", Theme.neutral) { pickImport() })
         root.addView(tr)
 
@@ -190,7 +191,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) { note = Lang.tr("Fejl") + ": " + (e.message ?: ""); build() }
     }
 
-    private fun exportFlow() {
+    private fun exportFlow(apk: Boolean) {
         Ui.pick(this, "Skal dit login med i filen?", listOf(
             "JA – den anden telefon er klar med det samme (filen skal holdes privat)",
             "NEJ – man skal selv logge ind på den anden telefon"
@@ -200,10 +201,44 @@ class MainActivity : Activity() {
                 "NEJ – den kan ændres frit",
                 "JA – den kan ikke ændres uden en kode"
             )) { l ->
-                if (l == 0) doExport(withLogin, null)
-                else Ui.askText(this, "Vælg en kode (fx 4 tal). Du skal bruge den til at låse op.", "Kode", "") { code -> doExport(withLogin, code.trim()) }
+                if (l == 0) { if (apk) doApk(withLogin, null) else doExport(withLogin, null) }
+                else Ui.askText(this, "Vælg en kode (fx 4 tal). Du skal bruge den til at låse op.", "Kode", "") { code ->
+                    if (apk) doApk(withLogin, code.trim()) else doExport(withLogin, code.trim())
+                }
             }
         }
+    }
+
+    private fun doApk(withLogin: Boolean, pin: String?) {
+        note = Lang.tr("Laver installationsfilen... Det kan tage et halvt minut."); build()
+        Thread {
+            try {
+                val json = Backup.export(this, p, withLogin, pin)
+                val out = java.io.File(cacheDir, "ferdig.apk")
+                ApkMaker.build(this, json, out)
+                val name = "Roborock-faerdig-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".apk"
+                val cv = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw Exception("Kunne ikke gemme filen")
+                contentResolver.openOutputStream(uri)!!.use { o -> out.inputStream().use { it.copyTo(o) } }
+                out.delete()
+                runOnUiThread {
+                    note = Lang.tr("Filen er gemt i Overførsler (Downloads): ") + name
+                    build()
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "application/vnd.android.package-archive"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }, Lang.tr("Send installationsfilen til den anden telefon")))
+                }
+            } catch (t: Throwable) {
+                CrashLog.save(this, t)
+                runOnUiThread { note = Lang.tr("Kunne ikke lave filen") + ": " + (t.message ?: t.javaClass.simpleName).take(120); build() }
+            }
+        }.start()
     }
 
     private fun doExport(withLogin: Boolean, pin: String?) {
