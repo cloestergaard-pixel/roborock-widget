@@ -188,6 +188,22 @@ class MainActivity : Activity() {
         adv.addView(btn("🎤 TALESTYRING", if (Theme.isManual) Ui.PURPLE else Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
         root.addView(adv)
 
+        root.addView(Ui.section(this, "Lås opsætningen"))
+        val lk = Ui.card(this)
+        lk.addView(Ui.sub(this, "Når opsætningen er låst, kan indstillinger og widgets ikke ændres uden koden. Kort, tidsplan og knapperne virker som normalt. Glemmer du koden, skal appen afinstalleres og installeres igen."))
+        lk.addView(btn("🔒 LÅS OPSÆTNINGEN PÅ DENNE TELEFON", Ui.RED) {
+            Ui.askText(this, "Vælg en kode (mindst 4 tegn)", "Kode", "") { c1 ->
+                if (c1.trim().length < 4) { Toast.makeText(this, Lang.tr("Koden skal være mindst 4 tegn"), Toast.LENGTH_LONG).show(); return@askText }
+                Ui.askText(this, "Skriv koden igen", "Kode", "") { c2 ->
+                    if (c1.trim() == c2.trim()) {
+                        p.edit().putBoolean("locked", true).putString("lockpin", c1.trim()).apply()
+                        Toast.makeText(this, Lang.tr("Opsætningen er låst"), Toast.LENGTH_LONG).show(); build()
+                    } else Toast.makeText(this, Lang.tr("Koderne er ikke ens"), Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+        root.addView(lk)
+
         root.addView(Ui.section(this, "Overfør opsætning til en anden telefon"))
         val tr = Ui.card(this)
         tr.addView(Ui.sub(this, "Lav opsætningen på denne telefon, gem den som en fil, og hent den på en anden telefon. Filen kan også låse den anden telefon, så opsætningen ikke kan ændres ved en fejl."))

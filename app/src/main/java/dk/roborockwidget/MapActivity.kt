@@ -61,24 +61,18 @@ class MapActivity : Activity() {
         }
         fun btn(t: String, c: Int, f: () -> Unit) = Ui.button(this, t, c, 120, 24).apply { setOnClickListener { Fb.tap(this@MapActivity); f() } }
 
-        root.addView(row(
-            btn("＋", Theme.neutral) { mv.zoomBy(1.6f) },
-            btn("－", Theme.neutral) { mv.zoomBy(1f / 1.6f) },
-            btn("↻ OPDATER", Theme.neutral) { load() }
-        ))
-        root.addView(row(
-            btn("▶ RENGØR VALGTE RUM", Ui.GREEN) { cleanSelected() }
-        ))
-        root.addView(row(
-            btn("⏸ PAUSE", Ui.ORANGE) { quick("app_pause", "Pause") },
-            btn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") }
-        ))
+        val off = offButtons()
+        fun rowIf(vararg e: Pair<String, View>) {
+            val v = e.filter { it.first == "" || it.first !in off }.map { it.second }
+            if (v.isNotEmpty()) root.addView(row(*v.toTypedArray()))
+        }
         spotBtn = btn("📍 PUNKT", Ui.YELLOW) { toggleSpot() }
-        root.addView(row(
-            spotBtn,
-            btn("⚙ MERE", Theme.neutral) { moreMenu() },
-            btn("✖ LUK", Ui.RED) { finish() }
-        ))
+        rowIf("zoom" to btn("＋", Theme.neutral) { mv.zoomBy(1.6f) }, "zoom" to btn("－", Theme.neutral) { mv.zoomBy(1f / 1.6f) },
+            "refresh" to btn("↻ OPDATER", Theme.neutral) { load() })
+        rowIf("clean" to btn("▶ RENGØR VALGTE RUM", Ui.GREEN) { cleanSelected() })
+        rowIf("pause" to btn("⏸ PAUSE", Ui.ORANGE) { quick("app_pause", "Pause") },
+            "home" to btn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") })
+        rowIf("spot" to spotBtn, "" to btn("⚙ MERE", Theme.neutral) { moreMenu() }, "" to btn("✖ LUK", Ui.RED) { finish() })
         setContentView(root)
     }
 
@@ -243,8 +237,28 @@ class MapActivity : Activity() {
             .setNegativeButton(Lang.tr("NEJ")) { _, _ -> mv.spot = null; mv.invalidate() }.show()
     }
 
+    private val BTNS = listOf(
+        "zoom" to "Zoom ( ＋ og － )", "refresh" to "↻ OPDATER", "clean" to "▶ RENGØR VALGTE RUM",
+        "pause" to "⏸ PAUSE", "home" to "🏠 HJEM", "spot" to "📍 PUNKT"
+    )
+
+    private fun offButtons(): Set<String> = (p.getString("mapbtn_off", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+
+    private fun buttonsDialog() {
+        val off = offButtons()
+        val checked = BooleanArray(BTNS.size) { BTNS[it].first !in off }
+        AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vælg hvilke knapper der vises"))
+            .setMultiChoiceItems(BTNS.map { Lang.tr(it.second) }.toTypedArray(), checked) { _, i, c -> checked[i] = c }
+            .setPositiveButton("OK") { _, _ ->
+                val hide = BTNS.indices.filter { !checked[it] }.map { BTNS[it].first }
+                p.edit().putString("mapbtn_off", hide.joinToString(",")).apply()
+                recreate()
+            }
+            .setNegativeButton(Lang.tr("ANNULLER"), null).show()
+    }
+
     private fun moreMenu() {
-        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN")
+        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN", "KNAPPER PÅ KORTET")
         Ui.pick(this, "Flere valg", items) { w ->
             when (w) {
                 0 -> nameDialog()
@@ -253,6 +267,7 @@ class MapActivity : Activity() {
                 3 -> Ui.pick(this, "Størrelse på punkt", SPOT_SIZES) { s -> p.edit().putInt("spotsz", s).apply(); mv.spotSideM = SPOT_M[s]; mv.invalidate() }
                 4 -> startActivity(android.content.Intent(this, ScheduleActivity::class.java).putExtra("duid", duid))
                 5 -> startActivity(android.content.Intent(this, LogActivity::class.java))
+                6 -> buttonsDialog()
             }
         }
     }
