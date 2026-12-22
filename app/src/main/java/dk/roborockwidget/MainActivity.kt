@@ -228,7 +228,7 @@ class MainActivity : Activity() {
             android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this, RoborockWidget::class.java)).size
         } catch (_: Throwable) { 1 }
         val notifOk = try {
-            (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
+            (getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
         } catch (_: Throwable) { true }
         if (loggedIn && widgets > 0 && notifOk) return
         val c = Ui.card(this)
