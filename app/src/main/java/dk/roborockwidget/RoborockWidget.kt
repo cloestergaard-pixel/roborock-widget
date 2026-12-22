@@ -239,10 +239,14 @@ class RoborockWidget : AppWidgetProvider() {
             val innerW = wdp - 16f
             val stxt = if (p.getBoolean("show_status", true)) StatusLine.text(p, robot.duid) else null
             val warns = if (stxt != null) StatusLine.warnings(p, robot.duid) else emptyList()
-            val ssp = StatusLine.sizeSp(p)
+            // Status og advarsler må højst fylde ca. 1/3 af widgetten, så knapper og pile altid er synlige
+            var ssp = StatusLine.sizeSp(p)
             fun linesFor(s: String): Int = kotlin.math.ceil(s.length * ssp * 0.58f / (wdp - 20f).coerceAtLeast(60f)).toInt().coerceIn(1, 4)
-            val statDp = if (stxt != null) minOf(3, linesFor(stxt)) * ssp * 1.3f + 6f else 0f
-            val warnDp = if (warns.isNotEmpty()) warns.sumOf { minOf(2, linesFor(it)) } * ssp * 1.3f + 10f else 0f
+            fun statH() = if (stxt != null) minOf(3, linesFor(stxt)) * ssp * 1.3f + 6f else 0f
+            fun warnH() = if (warns.isNotEmpty()) warns.sumOf { minOf(2, linesFor(it)) } * ssp * 1.3f + 10f else 0f
+            while (ssp > 12f && statH() + warnH() > (hdp - titleDp - hdrDp) * 0.34f) ssp -= 2f
+            val statDp = statH()
+            val warnDp = warnH()
             val innerH = (hdp - 16f - titleDp - hdrDp - statDp - warnDp).coerceAtLeast(30f)
             val cache = HashMap<String, Bitmap>()
             if (shown.size == 1) {
@@ -276,7 +280,7 @@ class RoborockWidget : AppWidgetProvider() {
             if (stxt != null) {
                 v.setViewVisibility(R.id.stat, View.VISIBLE)
                 v.setTextViewText(R.id.stat, stxt)
-                v.setTextViewTextSize(R.id.stat, android.util.TypedValue.COMPLEX_UNIT_SP, StatusLine.sizeSp(p))
+                v.setTextViewTextSize(R.id.stat, android.util.TypedValue.COMPLEX_UNIT_SP, ssp)
                 val open = PendingIntent.getActivity(ctx, 7000 + id, Intent(ctx, MapActivity::class.java).putExtra("duid", robot.duid)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 v.setOnClickPendingIntent(R.id.stat, open)
@@ -284,7 +288,7 @@ class RoborockWidget : AppWidgetProvider() {
                 if (warns.isNotEmpty()) {
                     v.setViewVisibility(R.id.warn, View.VISIBLE)
                     v.setTextViewText(R.id.warn, warns.joinToString("\n"))
-                    v.setTextViewTextSize(R.id.warn, android.util.TypedValue.COMPLEX_UNIT_SP, StatusLine.sizeSp(p))
+                    v.setTextViewTextSize(R.id.warn, android.util.TypedValue.COMPLEX_UNIT_SP, ssp)
                 }
                 v.setTextColor(R.id.stat, Cfg.PANEL_VALUES[w.titleColor.coerceIn(0, Cfg.PANEL_VALUES.size - 1)])
             }
