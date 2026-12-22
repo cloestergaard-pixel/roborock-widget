@@ -245,7 +245,7 @@ class MapActivity : Activity() {
             .setPositiveButton("OK") { _, _ ->
                 val sel = LAYERS.indices.filter { checked[it] }.map { LAYERS[it].first }.toSet()
                 p.edit().putString("maplayers", sel.joinToString(",")).apply()
-                mv.setLayers(sel)
+                mv.applyLayers(sel)
             }
             .setNegativeButton(Lang.tr("ANNULLER"), null).show()
     }

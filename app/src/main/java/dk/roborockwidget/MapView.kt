@@ -24,7 +24,7 @@ class MapView(ctx: Context) : View(ctx) {
     var spot: FloatArray? = null
     var onSpot: (() -> Unit)? = null
     private fun on(k: String) = k in layers
-    fun setLayers(l: Set<String>) { layers = l; prepare(); rebuild(); invalidate() }
+    fun applyLayers(l: Set<String>) { layers = l; prepare(); rebuild(); invalidate() }
 
     private var zoom = 1f
     private var panX = 0f
