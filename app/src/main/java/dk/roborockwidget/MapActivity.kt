@@ -24,6 +24,14 @@ class MapActivity : Activity() {
     private var busy = false
     private var names: Map<Int, String> = emptyMap()
     private var lastMap: RrMap? = null
+    private lateinit var spotBtn: Button
+    private val SPOT_SIZES = listOf("Lille (0,5 m)", "Mellem (1 m)", "Stor (1,5 m)", "Meget stor (2 m)")
+    private val SPOT_M = floatArrayOf(0.5f, 1f, 1.5f, 2f)
+    private val LAYERS = listOf(
+        "names" to "Rumnavne", "path" to "Hvad den har nået (blå streg)", "nogo" to "Forbudte zoner (no-go)",
+        "walls" to "Virtuelle vægge", "nomop" to "Zoner uden moppe", "charger" to "Laderen", "robot" to "Støvsugeren",
+        "obst" to "Forhindringer (små prikker)"
+    )
 
     private val ACTIVE = setOf(5, 11, 16, 17, 18, 22, 23, 26)
 
@@ -39,6 +47,10 @@ class MapActivity : Activity() {
         root.addView(status)
         mv = MapView(this)
         mv.onSelect = { updateInfo() }
+        mv.onSpot = { confirmSpot() }
+        mv.spotSideM = SPOT_M[p.getInt("spotsz", 1).coerceIn(0, 3)]
+        mv.layers = (p.getString("maplayers", null)?.split(",")?.filter { it.isNotBlank() }?.toSet())
+            ?: setOf("names", "path", "nogo", "walls", "nomop", "charger", "robot")
         root.addView(mv, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = 10; bottomMargin = 8 })
         info = TextView(this).apply { textSize = 20f; setTextColor(Theme.text); typeface = android.graphics.Typeface.DEFAULT_BOLD }
         root.addView(info)
@@ -61,11 +73,10 @@ class MapActivity : Activity() {
             btn("⏸ PAUSE", Ui.ORANGE) { quick("app_pause", "Pause") },
             btn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") }
         ))
+        spotBtn = btn("📍 PUNKT", Ui.YELLOW) { toggleSpot() }
         root.addView(row(
-            btn("NAVNGIV RUM", Theme.neutral) { nameDialog() },
-            btn("SKJUL RUM", Theme.neutral) { hideDialog() }
-        ))
-        root.addView(row(
+            spotBtn,
+            btn("⚙ MERE", Theme.neutral) { moreMenu() },
             btn("✖ LUK", Ui.RED) { finish() }
         ))
         setContentView(root)
@@ -149,6 +160,7 @@ class MapActivity : Activity() {
 
     private fun updateInfo() {
         val sel = mv.selected.sorted().map { names[it] ?: (Lang.tr("Rum") + " $it") }
+        if (mv.spotMode) { info.text = Lang.tr("Tryk på det sted, der skal rengøres"); return }
         info.text = if (sel.isEmpty()) Lang.tr("Tryk på et rum for at vælge det") else Lang.tr("Valgt") + ": " + sel.joinToString(", ")
     }
 
@@ -179,6 +191,63 @@ class MapActivity : Activity() {
                 }.start()
             }
             .setNegativeButton(Lang.tr("NEJ"), null).show()
+    }
+
+    private fun toggleSpot() {
+        mv.spotMode = !mv.spotMode
+        if (!mv.spotMode) mv.spot = null
+        spotBtn.text = if (mv.spotMode) Lang.tr("📍 PUNKT: TIL") else Lang.tr("📍 PUNKT")
+        if (mv.spotMode) { mv.selected.clear(); say("Tryk på det sted, der skal rengøres"); Toast.makeText(this, Lang.tr("Tryk på det sted, der skal rengøres"), Toast.LENGTH_LONG).show() }
+        mv.setData(lastMap, names, hiddenSet(lastMap)); updateInfo()
+    }
+
+    private fun confirmSpot() {
+        val m = lastMap ?: return
+        val sp = mv.spot ?: return
+        val side = mv.spotSideM
+        val half = side * 20f / 2f
+        say("Rengør her?")
+        AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Rengør her?") + String.format(" (%.1f m)", side).replace('.', ','))
+            .setPositiveButton(Lang.tr("JA, START")) { _, _ ->
+                say("Starter")
+                val x1 = m.toMapX(sp[0] - half); val x2 = m.toMapX(sp[0] + half)
+                val y1 = m.toMapY(sp[1] + half); val y2 = m.toMapY(sp[1] - half)
+                Thread {
+                    val ok = try { Rr.spotClean(p, duid, x1, y1, x2, y2) } catch (e: Exception) { false }
+                    Monitor.boost(this)
+                    runOnUiThread {
+                        Toast.makeText(this, Lang.tr(if (ok) "Punktrengøring startet" else "Støvsugeren svarede ikke. Prøv igen."), Toast.LENGTH_LONG).show()
+                        mv.spot = null; mv.spotMode = false; spotBtn.text = Lang.tr("📍 PUNKT"); mv.invalidate()
+                        h.postDelayed({ if (alive) load() }, 4000)
+                    }
+                }.start()
+            }
+            .setNegativeButton(Lang.tr("NEJ")) { _, _ -> mv.spot = null; mv.invalidate() }.show()
+    }
+
+    private fun moreMenu() {
+        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN")
+        Ui.pick(this, "Flere valg", items) { w ->
+            when (w) {
+                0 -> nameDialog()
+                1 -> hideDialog()
+                2 -> layersDialog()
+                3 -> Ui.pick(this, "Størrelse på punkt", SPOT_SIZES) { s -> p.edit().putInt("spotsz", s).apply(); mv.spotSideM = SPOT_M[s]; mv.invalidate() }
+                4 -> startActivity(android.content.Intent(this, ScheduleActivity::class.java).putExtra("duid", duid))
+            }
+        }
+    }
+
+    private fun layersDialog() {
+        val checked = BooleanArray(LAYERS.size) { LAYERS[it].first in mv.layers }
+        AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vælg hvad der vises på kortet"))
+            .setMultiChoiceItems(LAYERS.map { Lang.tr(it.second) }.toTypedArray(), checked) { _, i, c -> checked[i] = c }
+            .setPositiveButton("OK") { _, _ ->
+                val sel = LAYERS.indices.filter { checked[it] }.map { LAYERS[it].first }.toSet()
+                p.edit().putString("maplayers", sel.joinToString(",")).apply()
+                mv.setLayers(sel)
+            }
+            .setNegativeButton(Lang.tr("ANNULLER"), null).show()
     }
 
     private fun nameDialog() {

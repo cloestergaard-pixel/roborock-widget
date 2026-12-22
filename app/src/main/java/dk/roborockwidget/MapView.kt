@@ -18,6 +18,13 @@ class MapView(ctx: Context) : View(ctx) {
     var selected: MutableSet<Int> = HashSet()
     var onSelect: (() -> Unit)? = null
     var stuck = false
+    var layers: Set<String> = setOf("names", "path", "nogo", "walls", "nomop", "charger", "robot")
+    var spotMode = false
+    var spotSideM = 1.0f
+    var spot: FloatArray? = null
+    var onSpot: (() -> Unit)? = null
+    private fun on(k: String) = k in layers
+    fun setLayers(l: Set<String>) { layers = l; prepare(); rebuild(); invalidate() }
 
     private var zoom = 1f
     private var panX = 0f
@@ -116,7 +123,7 @@ class MapView(ctx: Context) : View(ctx) {
                     if (kind[ni] == 1.toByte() && !seen[ni]) { seen[ni] = true; stack[sp++] = ni }
                 }
             }
-            val small = cnt < 120 && (maxX - minX) < 25 && (maxY - minY) < 25
+            val small = !on("obst") && cnt < 120 && (maxX - minX) < 25 && (maxY - minY) < 25
             if (small) {
                 for (c in comp) {
                     // tag nærmeste rum/gulv
@@ -199,15 +206,46 @@ class MapView(ctx: Context) : View(ctx) {
         c.drawBitmap(b, null, RectF(offX(), offY(), offX() + b.width * s, offY() + b.height * s), bitmapPaint)
 
         // Valgte rum får tyk kant: tegnes som markering på navnet. Sti = det den har nået
-        if (m.path.size > 1) {
+        if (on("path") && m.path.size > 1) {
             paint.style = Paint.Style.STROKE; paint.color = 0xFF0D47A1.toInt()
             paint.strokeWidth = 5f * dens; paint.strokeJoin = Paint.Join.ROUND; paint.strokeCap = Paint.Cap.ROUND
             val pth = Path()
             m.path.forEachIndexed { i, p -> if (i == 0) pth.moveTo(sx(p[0]), sy(p[1])) else pth.lineTo(sx(p[0]), sy(p[1])) }
             c.drawPath(pth, paint)
         }
+        // Spærrede områder og virtuelle vægge
+        fun drawZone(z: FloatArray, fill: Int, line: Int, label: String) {
+            val pth = Path()
+            pth.moveTo(sx(z[0]), sy(z[1])); for (k in 1..3) pth.lineTo(sx(z[k * 2]), sy(z[k * 2 + 1])); pth.close()
+            paint.style = Paint.Style.FILL; paint.color = fill; c.drawPath(pth, paint)
+            paint.style = Paint.Style.STROKE; paint.color = line; paint.strokeWidth = 4f * dens
+            paint.pathEffect = DashPathEffect(floatArrayOf(18f * dens, 10f * dens), 0f); c.drawPath(pth, paint); paint.pathEffect = null
+            val cx = (z[0] + z[2] + z[4] + z[6]) / 4f; val cy = (z[1] + z[3] + z[5] + z[7]) / 4f
+            text.textSize = 14f * sdens; text.color = line
+            halo.textSize = 14f * sdens; halo.strokeWidth = 4f * dens
+            c.drawText(label, sx(cx), sy(cy) + 5f * dens, halo); c.drawText(label, sx(cx), sy(cy) + 5f * dens, text)
+        }
+        if (on("nomop")) m.noMop.forEach { drawZone(it, 0x553949AB, 0xFF1A237E.toInt(), Lang.tr("Ingen moppe")) }
+        if (on("nogo")) m.noGo.forEach { drawZone(it, 0x55D50000, 0xFFB71C1C.toInt(), Lang.tr("Forbudt zone")) }
+        if (on("walls")) {
+            paint.style = Paint.Style.STROKE; paint.color = 0xFFD50000.toInt(); paint.strokeWidth = 7f * dens; paint.strokeCap = Paint.Cap.ROUND
+            m.walls.forEach { c.drawLine(sx(it[0]), sy(it[1]), sx(it[2]), sy(it[3]), paint) }
+        }
+        // Punktrengøring: valgt sted
+        spot?.let { sp ->
+            val half = spotSideM * 20f / 2f   // felter er 5 cm: 20 felter pr. meter
+            val l = sx(sp[0] - half); val t = sy(sp[1] - half); val r = sx(sp[0] + half); val bt = sy(sp[1] + half)
+            paint.style = Paint.Style.FILL; paint.color = 0x66FFD600
+            c.drawRect(l, t, r, bt, paint)
+            paint.style = Paint.Style.STROKE; paint.color = Color.BLACK; paint.strokeWidth = 5f * dens
+            c.drawRect(l, t, r, bt, paint)
+            paint.color = 0xFFFFD600.toInt(); paint.strokeWidth = 2.5f * dens
+            c.drawRect(l, t, r, bt, paint)
+            text.textSize = 20f * sdens; text.color = Color.BLACK
+            c.drawText("📍", sx(sp[0]), sy(sp[1]) + 7f * sdens, text)
+        }
         // Rumnavne
-        for ((id, r) in m.rooms) {
+        if (on("names")) for ((id, r) in m.rooms) {
             if (id in hidden) continue
             val nm = names[id] ?: Lang.tr("Rum") + " $id"
             val label = (if (id in selected) "✔ " else "") + nm
@@ -219,7 +257,7 @@ class MapView(ctx: Context) : View(ctx) {
             c.drawText(label, x, y, text)
         }
         // Lader
-        m.charger?.let {
+        if (on("charger")) m.charger?.let {
             val x = sx(it[0]); val y = sy(it[1]); val r = 15f * dens
             paint.style = Paint.Style.FILL; paint.color = 0xFF00A152.toInt()
             c.drawRoundRect(RectF(x - r, y - r, x + r, y + r), 6f * dens, 6f * dens, paint)
@@ -229,7 +267,7 @@ class MapView(ctx: Context) : View(ctx) {
             c.drawText("⚡", x, y + 6f * dens, text)
         }
         // Robot
-        m.robot?.let {
+        if (on("robot")) m.robot?.let {
             val x = sx(it[0]); val y = sy(it[1]); val r = 20f * dens
             paint.style = Paint.Style.FILL; paint.color = Color.BLACK
             c.drawCircle(x, y, r + 5f * dens, paint)
@@ -257,6 +295,11 @@ class MapView(ctx: Context) : View(ctx) {
             if (s <= 0f) return true
             val mx = (e.x - offX()) / s + cropX
             val my = (e.y - offY()) / s + cropY
+            if (spotMode) {
+                val ix = mx.toInt(); val iy = my.toInt()
+                if (ix < 0 || iy < 0 || ix >= m.width || iy >= m.height || (m.pix[iy * m.width + ix].toInt() and 0xFF) == 0) return true
+                spot = floatArrayOf(mx, my); invalidate(); onSpot?.invoke(); return true
+            }
             val id = m.roomAt(mx, my) ?: return true
             if (id in hidden) return true
             if (!selected.add(id)) selected.remove(id)

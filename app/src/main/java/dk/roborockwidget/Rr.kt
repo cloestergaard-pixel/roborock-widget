@@ -412,6 +412,12 @@ object Rr {
         } catch (e: Exception) { return null }
     }
 
+    /** Rengør et lille område (kortets egne enheder, mm). */
+    fun spotClean(p: SharedPreferences, duid: String, x1: Int, y1: Int, x2: Int, y2: Int, repeat: Int = 1): Boolean {
+        val zone = JSONArray().put(minOf(x1, x2)).put(minOf(y1, y2)).put(maxOf(x1, x2)).put(maxOf(y1, y2)).put(repeat)
+        return exchange(p, duid, "app_zoned_clean", JSONArray().put(zone), 5) != null
+    }
+
     /** Henter kortet fra støvsugeren (kan komme i flere dele). */
     fun fetchMap(p: SharedPreferences, duid: String, waitSec: Long = 14): RrMap? {
         val u = p.getString("u", "") ?: ""
