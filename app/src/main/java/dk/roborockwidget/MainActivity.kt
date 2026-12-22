@@ -81,6 +81,7 @@ class MainActivity : Activity() {
         if (Backup.locked(p)) { buildLocked(); return }
 
         val devs = Rr.devices(p)
+        addGettingStarted(devs.isNotEmpty())
         val status = Ui.card(this)
         if (devs.isEmpty()) {
             status.addView(Ui.body(this, "Du er ikke logget ind endnu.").apply { setPadding(0, 22, 0, 0) })
@@ -220,6 +221,28 @@ class MainActivity : Activity() {
                 } else Toast.makeText(this, Lang.tr("Forkert kode"), Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+    private fun addGettingStarted(loggedIn: Boolean) {
+        val widgets = try {
+            android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this, RoborockWidget::class.java)).size
+        } catch (_: Throwable) { 1 }
+        val notifOk = try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
+        } catch (_: Throwable) { true }
+        if (loggedIn && widgets > 0 && notifOk) return
+        val c = Ui.card(this)
+        c.addView(Ui.label(this, "Kom i gang").apply { setPadding(0, 22, 0, 4) })
+        fun row(done: Boolean, text: String) = c.addView(Ui.body(this, (if (done) "✔ " else "☐ ") + Lang.tr(text)).apply { setPadding(0, 6, 0, 0) })
+        row(loggedIn, "1. Log ind")
+        row(widgets > 0, "2. Læg en widget på hjemmeskærmen")
+        row(notifOk, "3. Slå notifikationer til")
+        if (!loggedIn) c.addView(btn("▶ OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Ui.GREEN) { startActivity(Intent(this, WizardActivity::class.java)) })
+        else if (widgets == 0) c.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })
+        else if (!notifOk) c.addView(btn("🔔 SLÅ NOTIFIKATIONER TIL", Ui.GREEN) {
+            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        })
+        root.addView(c)
     }
 
     private fun pinWidget() {

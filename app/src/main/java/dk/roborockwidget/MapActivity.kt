@@ -110,6 +110,19 @@ class MapActivity : Activity() {
         if (busy) return
         busy = true
         status.text = Lang.tr("Henter kort...")
+        if (lastMap == null) {
+            try {
+                val f = java.io.File(filesDir, "mapcache_$duid.bin")
+                if (f.exists()) {
+                    val cm = RrMap.parse(f.readBytes())
+                    if (cm != null) {
+                        lastMap = cm
+                        mv.setData(cm, names, hiddenSet(cm))
+                        status.text = Lang.tr("Viser sidste kort - henter nyt...")
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
         Thread {
             var st: Rr.St? = null
             var map: RrMap? = null
@@ -119,6 +132,10 @@ class MapActivity : Activity() {
             if (map != null && (names.isEmpty() || map.rooms.keys.any { names[it] == null })) {
                 try { Rr.rooms(p, duid); names = loadNames() } catch (_: Exception) {}
             }
+            try {
+                val raw = Rr.lastRaw
+                if (map != null && raw != null) java.io.File(filesDir, "mapcache_$duid.bin").writeBytes(raw)
+            } catch (_: Throwable) {}
             runOnUiThread {
                 busy = false
                 h.removeCallbacksAndMessages(null)

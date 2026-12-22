@@ -421,6 +421,8 @@ object Rr {
     }
 
     /** Henter kortet fra støvsugeren (kan komme i flere dele). */
+    @Volatile var lastRaw: ByteArray? = null
+
     fun fetchMap(p: SharedPreferences, duid: String, waitSec: Long = 14): RrMap? {
         val u = p.getString("u", "") ?: ""
         val s = p.getString("s", "") ?: ""
@@ -496,6 +498,7 @@ object Rr {
             client.publish(inTopic, m)
             latch.await(waitSec, TimeUnit.SECONDS)
             val raw = result.get() ?: return null
+            lastRaw = raw
             return RrMap.parse(raw)
         } finally {
             try { client.disconnect() } catch (_: Exception) {}
