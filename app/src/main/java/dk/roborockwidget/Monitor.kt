@@ -73,7 +73,11 @@ object Monitor {
             offNotified = false
             StatusLine.save(p, dv.duid, st.state, st.battery)
             StatusLine.saveExtra(p, dv.duid, st)
-            Rr.refreshPlanSummary(p, dv.duid)
+            if (System.currentTimeMillis() - p.getLong("plan_ts_${dv.duid}", 0L) > 30 * 60 * 1000L) {
+                Rr.refreshPlanSummary(p, dv.duid)
+                p.edit().putLong("plan_ts_${dv.duid}", System.currentTimeMillis()).apply()
+            }
+            if (st.state in ACTIVE && lastState !in ACTIVE) p.edit().putBoolean("tank_${dv.duid}", false).apply()
             val rn = if (devs.size > 1) dv.name else null
             if (lastState != st.state && lastState != -1) {
                 if (st.state in ACTIVE && lastState !in ACTIVE) EventLog.add(p, "▶", "Rengøring startet", rn)

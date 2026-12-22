@@ -10,7 +10,7 @@ import org.json.JSONObject
 /** Eksport og import af hele opsætningen, så en anden telefon kan blive klar med det samme. */
 object Backup {
     private val LOGIN = setOf("u", "s", "h", "k", "mqtt", "api", "homeid", "email", "country", "cc", "base", "devices")
-    private val SKIP_PREFIX = listOf("w_", "act_", "pg_", "st_", "lastclean_", "tpl_")
+    private val SKIP_PREFIX = listOf("w_", "act_", "pg_", "st_", "lastclean_", "tpl_", "ws_", "err_", "tank_", "wat_", "plan_", "mon_", "evlog", "preset_id", "plan_ts_")
     private val SKIP = setOf("locked", "lockpin", "tpl_count")
 
     fun locked(p: SharedPreferences) = p.getBoolean("locked", false)

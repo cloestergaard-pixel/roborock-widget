@@ -9,6 +9,8 @@ object Dict {
         "Enkel opsætning: vælg støvsuger, antal knapper og hvad hver knap skal gøre." to Pair("Simple setup: choose vacuum, number of buttons and what each button does.", "Einfache Einrichtung: Staubsauger, Anzahl der Tasten und Funktion jeder Taste wählen."),
         "KOPIÉR FRA EN ANDEN WIDGET" to Pair("COPY FROM ANOTHER WIDGET", "VON ANDEREM WIDGET KOPIEREN"),
         "Støvsuger" to Pair("Vacuum", "Staubsauger"),
+        "sidst set" to Pair("last seen", "zuletzt gesehen"),
+        "✔ JEG HAR TØMT TANKEN" to Pair("✔ I HAVE EMPTIED THE TANK", "✔ ICH HABE DEN TANK GELEERT"),
         "Log" to Pair("Log", "Protokoll"),
         "LOG" to Pair("LOG", "PROTOKOLL"),
         "LOG OVER RENGØRING OG HÆNDELSER" to Pair("LOG OF CLEANING AND EVENTS", "PROTOKOLL VON REINIGUNG UND EREIGNISSEN"),

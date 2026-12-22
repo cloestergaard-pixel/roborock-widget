@@ -237,7 +237,13 @@ class RoborockWidget : AppWidgetProvider() {
             val shown: List<Pair<Int, Cfg.G>> =
                 if (pagesMode) listOf(Pair(pg, groups[pg])) else groups.mapIndexed { i, g -> Pair(i, g) }
             val innerW = wdp - 16f
-            val innerH = hdp - 16f - titleDp - hdrDp
+            val stxt = if (p.getBoolean("show_status", true)) StatusLine.text(p, robot.duid) else null
+            val warns = if (stxt != null) StatusLine.warnings(p, robot.duid) else emptyList()
+            val ssp = StatusLine.sizeSp(p)
+            fun linesFor(s: String): Int = kotlin.math.ceil(s.length * ssp * 0.58f / (wdp - 20f).coerceAtLeast(60f)).toInt().coerceIn(1, 4)
+            val statDp = if (stxt != null) minOf(3, linesFor(stxt)) * ssp * 1.3f + 6f else 0f
+            val warnDp = if (warns.isNotEmpty()) warns.sumOf { minOf(2, linesFor(it)) } * ssp * 1.3f + 10f else 0f
+            val innerH = (hdp - 16f - titleDp - hdrDp - statDp - warnDp).coerceAtLeast(30f)
             val cache = HashMap<String, Bitmap>()
             if (shown.size == 1) {
                 val (gi, g) = shown[0]
@@ -267,12 +273,14 @@ class RoborockWidget : AppWidgetProvider() {
                     v.addView(R.id.grid, gv)
                 }
             }
-            val stxt = if (p.getBoolean("show_status", true)) StatusLine.text(p, robot.duid) else null
             if (stxt != null) {
                 v.setViewVisibility(R.id.stat, View.VISIBLE)
                 v.setTextViewText(R.id.stat, stxt)
                 v.setTextViewTextSize(R.id.stat, android.util.TypedValue.COMPLEX_UNIT_SP, StatusLine.sizeSp(p))
-                val warns = StatusLine.warnings(p, robot.duid)
+                val open = PendingIntent.getActivity(ctx, 7000 + id, Intent(ctx, MapActivity::class.java).putExtra("duid", robot.duid)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                v.setOnClickPendingIntent(R.id.stat, open)
+                v.setOnClickPendingIntent(R.id.warn, open)
                 if (warns.isNotEmpty()) {
                     v.setViewVisibility(R.id.warn, View.VISIBLE)
                     v.setTextViewText(R.id.warn, warns.joinToString("\n"))

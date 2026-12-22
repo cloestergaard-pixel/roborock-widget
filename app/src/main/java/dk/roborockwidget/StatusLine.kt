@@ -58,7 +58,8 @@ object StatusLine {
         val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts))
         val b = if (bat >= 0) " · $bat%" else ""
         val pl = plan(p, duid)?.let { " · $it" } ?: ""
-        return Lang.tr(name(state)) + b + pl + "  (" + hm + ")"
+        val old = System.currentTimeMillis() - ts > 45 * 60 * 1000L
+        return Lang.tr(name(state)) + b + pl + (if (old) "  · " + Lang.tr("sidst set") + " " + hm else "  ($hm)")
     }
 
     fun refreshWidgets(ctx: Context) {

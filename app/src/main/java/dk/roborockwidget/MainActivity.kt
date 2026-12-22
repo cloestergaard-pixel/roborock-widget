@@ -91,6 +91,11 @@ class MainActivity : Activity() {
             val sline = StatusLine.text(p, devs.first().duid)
             if (sline != null) status.addView(Ui.body(this, "📋 $sline").apply { setPadding(0, 16, 0, 0) })
             StatusLine.warnings(p, devs.first().duid).forEach { status.addView(Ui.body(this, it).apply { setPadding(0, 6, 0, 0); setTextColor(0xFFFF5252.toInt()) }) }
+            if (p.getBoolean("tank_" + devs.first().duid, false)) {
+                status.addView(btn("✔ JEG HAR TØMT TANKEN", Ui.GREEN) {
+                    p.edit().putBoolean("tank_" + devs.first().duid, false).apply(); StatusLine.refreshWidgets(this); build()
+                })
+            }
             status.addView(btn("↻ HENT STATUS NU", Theme.neutral) {
                 note = Lang.tr("Henter..."); build()
                 Thread {
@@ -294,7 +299,7 @@ class MainActivity : Activity() {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, Lang.tr("Send opsætningen til den anden telefon")))
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             note = Lang.tr("Fejl") + ": " + (e.message ?: "")
             build()
         }

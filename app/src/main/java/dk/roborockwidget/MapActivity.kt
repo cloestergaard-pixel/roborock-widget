@@ -121,6 +121,7 @@ class MapActivity : Activity() {
             }
             runOnUiThread {
                 busy = false
+                h.removeCallbacksAndMessages(null)
                 if (!alive) return@runOnUiThread
                 if (map != null) lastMap = map
                 val m = lastMap
