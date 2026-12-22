@@ -165,9 +165,9 @@ class ResultActivity : Activity() {
         shownAt = System.currentTimeMillis()
         title.text = Lang.tr("Tryk igen for at aktivere, eller tryk på luk")
         msg.visibility = android.view.View.GONE
-        frame.setStroke(10, Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
+        frame.setStroke(10, Cfg.COLOR_VALUES[slot.col.coerceIn(0, Cfg.COLOR_VALUES.size - 1)])
         val h = (resources.displayMetrics.heightPixels * 0.40).toInt()
-        val colorValue = Cfg.COLOR_VALUES[slot.color.coerceIn(0, Cfg.COLOR_VALUES.size - 1)]
+        val colorValue = Cfg.COLOR_VALUES[slot.col.coerceIn(0, Cfg.COLOR_VALUES.size - 1)]
         val big = Ui.button(this, slot.label, colorValue, h, 140).apply {
             val dm = resources.displayMetrics
             val fit = TextFit.fit(slot.label, dm.widthPixels - 180f - 48f, h - 40f, dm.scaledDensity, Rr.roomNameList(p), 0, 12, 120)

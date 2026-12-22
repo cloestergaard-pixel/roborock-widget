@@ -306,13 +306,13 @@ class RoborockWidget : AppWidgetProvider() {
                     val fixed = if (s.size > 0) s.size else w.textSize
                     val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, sd, protect, fixed)
                     val lineCount = fit.text.split("\n").size.coerceIn(1, 8)
-                    val c2idx = if (s.color2 >= 0) s.color2 else if (w.gradient) Cfg.PAIR[s.color.coerceIn(0, 9)] else -1
+                    val c2idx = if (s.color2 >= 0) s.color2 else if (w.gradient) Cfg.PAIR[s.col.coerceIn(0, 9)] else -1
                     val b: RemoteViews
                     val clickId: Int
                     if (c2idx >= 0) {
                         // toning mellem to farver
                         b = RemoteViews(ctx.packageName, if (fixed > 0) R.layout.gbtn_fixed else G_LAYOUTS[lineCount - 1])
-                        val c1 = Cfg.COLOR_VALUES[s.color.coerceIn(0, 9)]
+                        val c1 = Cfg.COLOR_VALUES[s.col.coerceIn(0, 9)]
                         val c2 = Cfg.COLOR_VALUES[c2idx.coerceIn(0, 9)]
                         val bw = (cellW / 3f).toInt().coerceIn(80, 240)
                         val bh = (cellH / 3f).toInt().coerceIn(50, 200)
@@ -327,7 +327,7 @@ class RoborockWidget : AppWidgetProvider() {
                         b = RemoteViews(ctx.packageName, if (fixed > 0) R.layout.btn_fixed else LINE_LAYOUTS[lineCount - 1])
                         b.setTextViewText(R.id.b, fit.text)
                         if (fixed > 0) b.setTextViewTextSize(R.id.b, TypedValue.COMPLEX_UNIT_SP, fit.sp)
-                        b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.color.coerceIn(0, COLOR_RES.size - 1)])
+                        b.setInt(R.id.b, "setBackgroundResource", COLOR_RES[s.col.coerceIn(0, COLOR_RES.size - 1)])
                         clickId = R.id.b
                     }
                     b.setContentDescription(R.id.b, if (s.kind == "voice") "Talestyring" else s.label.replace("\n", " "))

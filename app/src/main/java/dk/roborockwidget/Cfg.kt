@@ -6,9 +6,12 @@ import org.json.JSONObject
 
 object Cfg {
     class Slot(
-        val label: String, val kind: String, val value: String, val color: Int = 0, val size: Int = 0,
+        val label: String, val kind: String, val value: String, val color: Int = -1, val size: Int = 0,
         val say: String = "", val color2: Int = -1
     ) {
+        /** Knappens farve: den valgte, ellers standardfarven efter funktion. */
+        val col: Int get() = if (color >= 0) color.coerceAtMost(COLOR_NAMES.size - 1) else defaultColor(kind, value)
+
         fun copyOf(label: String = this.label, kind: String = this.kind, value: String = this.value,
                    color: Int = this.color, size: Int = this.size, say: String = this.say, color2: Int = this.color2) =
             Slot(label, kind, value, color, size, say, color2)
@@ -155,7 +158,7 @@ object Cfg {
             val x = a.getJSONObject(i)
             list.add(Slot(
                 x.getString("l"), x.getString("k"), x.getString("v"),
-                x.optInt("c", 0).coerceIn(0, COLOR_NAMES.size - 1), x.optInt("z", 0), x.optString("say", ""),
+                x.optInt("c", -1).let { c -> if (c == 0 && !x.optBoolean("ce", false)) -1 else c.coerceIn(-1, COLOR_NAMES.size - 1) }, x.optInt("z", 0), x.optString("say", ""),
                 x.optInt("c2", -1).let { if (it >= COLOR_NAMES.size) -1 else it }
             ))
         }
@@ -166,7 +169,7 @@ object Cfg {
         val a = JSONArray()
         slots.forEach {
             a.put(JSONObject().put("l", it.label).put("k", it.kind).put("v", it.value)
-                .put("c", it.color).put("z", it.size).put("say", it.say).put("c2", it.color2))
+                .put("c", it.color).put("ce", it.color == 0).put("z", it.size).put("say", it.say).put("c2", it.color2))
         }
         return a
     }

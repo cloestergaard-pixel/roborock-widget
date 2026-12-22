@@ -315,7 +315,7 @@ class WidgetConfigActivity : Activity() {
         for (gi in groups.indices) buildGroup(gi, groups[gi], advanced)
 
         add(choice("🎨 STANDARDFARVER PÅ KNAPPERNE", Theme.neutral) {
-            groups.forEach { g -> g.slots.indices.forEach { k -> val s = g.slots[k]; g.slots[k] = s.copyOf(color = Cfg.defaultColor(s.kind, s.value), color2 = -1) } }
+            groups.forEach { g -> g.slots.indices.forEach { k -> val s = g.slots[k]; g.slots[k] = s.copyOf(color = -1, color2 = -1) } }
             build()
         })
 
@@ -376,19 +376,19 @@ class WidgetConfigActivity : Activity() {
             card {
                 val prefix = if (multi) "G${gi + 1} " else ""
                 add(Ui.label(this, prefix + "Knap ${i + 1}"))
-                add(choice(g.slots[i].label) { pickAction(gi, i) })
+                add(choice(g.slots[i].label, Cfg.COLOR_VALUES[g.slots[i].col]) { pickAction(gi, i) })
                 if (advanced) {
                     val key = "${devs[devIdx].duid}:$gi:$i"
                     add(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
                     add(toggleMore(key, "⚙ MERE VALG"))
                     if (key in open) {
                         add(choice("Tekst: " + g.slots[i].label, Theme.neutral) { editLabel(gi, i) })
-                        add(choice("Farve: " + Cfg.COLOR_NAMES[g.slots[i].color]) {
+                        add(choice("Farve: " + Cfg.COLOR_NAMES[g.slots[i].col] + (if (g.slots[i].color < 0) " (standard)" else "")) {
                             Ui.pick(this, "Farve til knap ${i + 1}", Cfg.COLOR_NAMES, Cfg.COLOR_VALUES) { c ->
                                 g.slots[i] = g.slots[i].copyOf(color = c)
                                 build()
                             }
-                        }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].color]) })
+                        }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].col]) })
                         val c2 = g.slots[i].color2
                         add(choice("Tone til: " + if (c2 >= 0) Cfg.COLOR_NAMES[c2] else "ingen (ensfarvet)", if (c2 >= 0) Cfg.COLOR_VALUES[c2] else Theme.neutral) {
                             Ui.pick(this, "Tone til (farve 2)", listOf("Ingen (ensfarvet)") + Cfg.COLOR_NAMES, intArrayOf(Theme.neutral) + Cfg.COLOR_VALUES) { z ->
@@ -428,7 +428,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun setSlot(gi: Int, i: Int, s: Cfg.Slot) {
         val old = groups[gi].slots[i]
-        groups[gi].slots[i] = s.copyOf(color = if (old.color == 0) Cfg.defaultColor(s.kind, s.value) else old.color, size = old.size, say = "", color2 = old.color2)
+        groups[gi].slots[i] = s.copyOf(color = old.color, size = old.size, say = "", color2 = old.color2)
         build()
     }
 
