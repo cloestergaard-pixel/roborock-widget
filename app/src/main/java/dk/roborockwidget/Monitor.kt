@@ -71,6 +71,8 @@ object Monitor {
             fails = 0
             offNotified = false
             StatusLine.save(p, dv.duid, st.state, st.battery)
+            StatusLine.saveExtra(p, dv.duid, st)
+            Rr.refreshPlanSummary(p, dv.duid)
             if (st.state in ACTIVE && (st.cleanSec > 0 || st.cleanM2 > 0)) p.edit().putString("lastclean_${dv.duid}", "${st.cleanSec},${st.cleanM2}").apply()
 
             if (p.getBoolean("al_done", true) && lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10) {
@@ -95,6 +97,19 @@ object Monitor {
                 }
                 val title = if (stuck) "Støvsugeren sidder fast" else "Støvsugeren har brug for hjælp"
                 Alerts.notify(ctx, base + 2, "⚠️", title, prefix + ErrorCodes.text(st.error) + where, dv.duid, true)
+            }
+            // Vand: tom tank, og husk at tømme tanken efter gulvvask
+            if (p.getBoolean("al_water", true)) {
+                val wk = "wat_${dv.duid}"
+                if (st.waterShort == 1 && !p.getBoolean(wk, false)) {
+                    Alerts.notify(ctx, base + 5, "💧", "Vandtanken er tom", prefix + "Fyld vand i tanken, så den kan vaske gulv.", dv.duid, false)
+                    p.edit().putBoolean(wk, true).apply()
+                }
+                if (st.waterShort == 0) p.edit().putBoolean(wk, false).apply()
+                if (lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10 && st.waterBox == 1 && st.waterMode in 201..208) {
+                    p.edit().putBoolean("tank_${dv.duid}", true).apply()
+                    Alerts.notify(ctx, base + 6, "🪣", "Husk at tømme vandtanken", prefix + "Tøm og tør vandtanken og moppen, så den ikke bliver fugtig.", dv.duid, false)
+                }
             }
             val charging = st.state == 8 || st.state == 100
             if (p.getBoolean("al_batt", true)) {

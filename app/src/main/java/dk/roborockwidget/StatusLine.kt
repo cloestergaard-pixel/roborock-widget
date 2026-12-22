@@ -19,6 +19,33 @@ object StatusLine {
         else -> "Hviler"
     }
 
+    val SIZES = intArrayOf(14, 18, 24, 32, 40)
+    val SIZE_NAMES = listOf("Lille", "Mellem", "Stor", "Meget stor", "Kæmpe")
+    fun sizeSp(p: SharedPreferences): Float = SIZES[p.getInt("statsz", 1).coerceIn(0, SIZES.size - 1)].toFloat()
+
+    fun plan(p: SharedPreferences, duid: String): String? {
+        val s = p.getString("plan_$duid", null)?.split(",") ?: return null
+        val on = s.getOrNull(0)?.toIntOrNull() ?: return null
+        val tot = s.getOrNull(1)?.toIntOrNull() ?: 0
+        return when { tot == 0 -> Lang.tr("Ingen tidsplan"); on > 0 -> "⏰ " + Lang.tr("Plan: TIL"); else -> "⏰ " + Lang.tr("Plan: FRA") }
+    }
+
+    /** Advarsler: vand, vandtank, fejl. */
+    fun warnings(p: SharedPreferences, duid: String): List<String> {
+        val w = ArrayList<String>()
+        if (p.getInt("ws_$duid", 0) == 1) w.add("💧 " + Lang.tr("Vandtanken er tom – fyld vand i"))
+        if (p.getBoolean("tank_$duid", false)) w.add("🪣 " + Lang.tr("Husk at tømme vandtanken"))
+        val e = p.getInt("err_$duid", 0)
+        if (e != 0) w.add("⚠ " + Lang.tr(ErrorCodes.text(e)))
+        return w
+    }
+
+    fun saveExtra(p: SharedPreferences, duid: String, st: Rr.St) {
+        val e = p.edit().putInt("ws_$duid", st.waterShort).putInt("err_$duid", st.error)
+        if (st.waterBox == 0) e.putBoolean("tank_$duid", false)
+        e.apply()
+    }
+
     fun save(p: SharedPreferences, duid: String, state: Int, battery: Int) {
         p.edit().putString("st_$duid", "$state,$battery,${System.currentTimeMillis()}").apply()
     }
@@ -30,7 +57,8 @@ object StatusLine {
         val ts = s.getOrNull(2)?.toLongOrNull() ?: 0L
         val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts))
         val b = if (bat >= 0) " · $bat%" else ""
-        return Lang.tr(name(state)) + b + "  (" + hm + ")"
+        val pl = plan(p, duid)?.let { " · $it" } ?: ""
+        return Lang.tr(name(state)) + b + pl + "  (" + hm + ")"
     }
 
     fun refreshWidgets(ctx: Context) {

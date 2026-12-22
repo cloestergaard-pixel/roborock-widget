@@ -271,6 +271,13 @@ class RoborockWidget : AppWidgetProvider() {
             if (stxt != null) {
                 v.setViewVisibility(R.id.stat, View.VISIBLE)
                 v.setTextViewText(R.id.stat, stxt)
+                v.setTextViewTextSize(R.id.stat, android.util.TypedValue.COMPLEX_UNIT_SP, StatusLine.sizeSp(p))
+                val warns = StatusLine.warnings(p, robot.duid)
+                if (warns.isNotEmpty()) {
+                    v.setViewVisibility(R.id.warn, View.VISIBLE)
+                    v.setTextViewText(R.id.warn, warns.joinToString("\n"))
+                    v.setTextViewTextSize(R.id.warn, android.util.TypedValue.COMPLEX_UNIT_SP, StatusLine.sizeSp(p))
+                }
                 v.setTextColor(R.id.stat, Cfg.PANEL_VALUES[w.titleColor.coerceIn(0, Cfg.PANEL_VALUES.size - 1)])
             }
             try { mgr.updateAppWidget(id, v) } catch (t: Throwable) { CrashLog.save(ctx, t) }

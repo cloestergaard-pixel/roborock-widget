@@ -88,6 +88,25 @@ class MainActivity : Activity() {
         } else {
             status.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
             status.addView(Ui.body(this, "Støvsugere: " + devs.joinToString(", ") { it.name }).apply { setPadding(0, 0, 0, 0) })
+            val sline = StatusLine.text(p, devs.first().duid)
+            if (sline != null) status.addView(Ui.body(this, "📋 $sline").apply { setPadding(0, 16, 0, 0) })
+            StatusLine.warnings(p, devs.first().duid).forEach { status.addView(Ui.body(this, it).apply { setPadding(0, 6, 0, 0); setTextColor(0xFFFF5252.toInt()) }) }
+            status.addView(btn("↻ HENT STATUS NU", Theme.neutral) {
+                note = Lang.tr("Henter..."); build()
+                Thread {
+                    try {
+                        val dv = devs.first().duid
+                        Rr.statusInfo(p, dv)?.let { st -> StatusLine.save(p, dv, st.state, st.battery); StatusLine.saveExtra(p, dv, st) }
+                        Rr.refreshPlanSummary(p, dv)
+                    } catch (_: Exception) {}
+                    StatusLine.refreshWidgets(this)
+                    runOnUiThread { note = ""; build() }
+                }.start()
+            })
+            status.addView(btn("📅 TIDSPLAN (SE OG ÆNDRE)", Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
+            status.addView(btn("STØRRELSE PÅ STATUSLINJE: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]).uppercase(), Theme.neutral) {
+                Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { w -> p.edit().putInt("statsz", w).apply(); StatusLine.refreshWidgets(this); build() }
+            })
             status.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
             status.addView(btn("OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Theme.neutral) { startActivity(Intent(this, WizardActivity::class.java)) })
         }
@@ -143,6 +162,7 @@ class MainActivity : Activity() {
         al.addView(onOff("Når støvsugeren ikke svarer", "al_off", true))
         al.addView(onOff("TALE VED NOTIFIKATIONER", "al_speak", false))
         al.addView(onOff("STATUS PÅ WIDGET", "show_status", true))
+        al.addView(onOff("VAND OG VANDTANK", "al_water", true))
         al.addView(btn("SEND TEST-NOTIFIKATION", Theme.neutral) {
             Alerts.notify(this, 9001, "🔔", "Test af notifikation", "Sådan ser en notifikation ud.")
         })
@@ -178,6 +198,7 @@ class MainActivity : Activity() {
             c.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
             c.addView(Ui.body(this, "Tilføj en widget: hold fingeren på hjemmeskærmen, vælg Widgets og derefter Roborock.").apply { setPadding(0, 0, 0, 0) })
             c.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
+            c.addView(btn("📅 TIDSPLAN", Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
         }
         root.addView(c)
         root.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })

@@ -706,15 +706,17 @@ object Rr {
     }
 
     // ---------- tidsplaner ----------
-    class Timer(val id: String, val on: Boolean, val cron: String)
-    class St(val state: Int, val battery: Int, val error: Int, val cleanSec: Int = 0, val cleanM2: Int = 0)
+    class Timer(val id: String, val on: Boolean, val cron: String, val action: JSONArray? = null)
+    class St(val state: Int, val battery: Int, val error: Int, val cleanSec: Int = 0, val cleanM2: Int = 0,
+             val waterShort: Int = 0, val waterBox: Int = -1, val waterMode: Int = 0)
 
     fun statusInfo(p: SharedPreferences, duid: String): St? {
         val o = exchange(p, duid, "get_status", JSONArray(), 6)?.optJSONArray("result")?.optJSONObject(0) ?: return null
-        return St(o.optInt("state", -1), o.optInt("battery", -1), o.optInt("error_code", 0), o.optInt("clean_time", 0), (o.optLong("clean_area", 0L) / 1000000L).toInt())
+        return St(o.optInt("state", -1), o.optInt("battery", -1), o.optInt("error_code", 0), o.optInt("clean_time", 0), (o.optLong("clean_area", 0L) / 1000000L).toInt(),
+            o.optInt("water_shortage_status", 0), o.optInt("water_box_status", -1), o.optInt("water_box_mode", 0))
     }
 
-    private fun getTimers(p: SharedPreferences, duid: String): List<Timer> {
+    fun getTimers(p: SharedPreferences, duid: String): List<Timer> {
         val r = exchange(p, duid, "get_timer", JSONArray(), 6) ?: throw Exception("Intet svar fra støvsugeren")
         var res = r.optJSONArray("result") ?: JSONArray()
         if (res.length() == 1 && res.optJSONArray(0)?.optJSONArray(0) != null) res = res.optJSONArray(0)!!
@@ -722,12 +724,12 @@ object Rr {
         for (i in 0 until res.length()) {
             val e = res.optJSONArray(i) ?: continue
             val id = e.opt(0)?.toString() ?: continue
-            out.add(Timer(id, e.opt(1)?.toString() == "on", e.optJSONArray(2)?.optString(0) ?: ""))
+            out.add(Timer(id, e.opt(1)?.toString() == "on", e.optJSONArray(2)?.optString(0) ?: "", e.optJSONArray(2)?.optJSONArray(1)))
         }
         return out
     }
 
-    private fun cronText(cron: String): String {
+    fun cronText(cron: String): String {
         val f = cron.trim().split(Regex("\\s+"))
         if (f.size < 5) return cron
         val m = f[0].toIntOrNull()
@@ -750,6 +752,30 @@ object Rr {
             }
         }
         return "$time $txt"
+    }
+
+    fun setTimerOn(p: SharedPreferences, duid: String, id: String, on: Boolean): Boolean =
+        exchange(p, duid, "upd_timer", JSONArray().put(id).put(if (on) "on" else "off"), 5) != null
+
+    fun deleteTimer(p: SharedPreferences, duid: String, id: String): Boolean =
+        exchange(p, duid, "del_timer", JSONArray().put(id), 5) != null
+
+    /** Ny tidsplan. action kopieres fra en eksisterende plan, ellers hele huset. */
+    fun addTimer(p: SharedPreferences, duid: String, cron: String, action: JSONArray?, on: Boolean): Boolean {
+        val id = System.currentTimeMillis().toString()
+        val act = action ?: JSONArray().put("start_clean").put("")
+        val params = JSONArray().put(JSONArray().put(id).put(JSONArray().put(cron).put(act)))
+        val r = exchange(p, duid, "set_timer", params, 5) ?: return false
+        if (!on) setTimerOn(p, duid, id, false)
+        return true
+    }
+
+    /** Gemmer hvor mange tidsplaner der er slået til, til statuslinjen. */
+    fun refreshPlanSummary(p: SharedPreferences, duid: String) {
+        try {
+            val l = getTimers(p, duid)
+            p.edit().putString("plan_$duid", "${l.count { it.on }},${l.size}").apply()
+        } catch (_: Exception) {}
     }
 
     /** Støvsugerens egne tidsplaner: list, on, off eller toggle. */
