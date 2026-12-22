@@ -38,7 +38,7 @@ object Cfg {
         val title: String = "", val showTitle: Boolean = false, val titleColor: Int = 6, val titleSize: Int = 0,
         val bg: Int = 0, val frame: Int = 6, val textSize: Int = 0,
         val pages: Boolean = false, val switchBtn: Boolean = false, val gradient: Boolean = false,
-        val navSize: Int = 3, val speakNav: Boolean = false
+        val navSize: Int = 3, val speakNav: Boolean = false, val iconMode: Int = 0
     ) {
         fun robot(duid: String?): R = robots.firstOrNull { it.duid == duid } ?: robots[0]
     }
@@ -140,6 +140,47 @@ object Cfg {
         }
     }
 
+    val ICON_MODES = listOf("Som skrevet", "Ikon og tekst", "Kun ikon", "Kun tekst")
+
+    /** Ikon til en knap efter funktion. */
+    fun iconFor(s: Slot): String = when (s.kind) {
+        "room" -> "🧹"
+        "map" -> "🗺"
+        "voice" -> "🎤"
+        "scene" -> "✨"
+        else -> when {
+            s.value == "app_start" -> "▶"
+            s.value == "app_pause" -> "⏸"
+            s.value == "app_stop" -> "⏹"
+            s.value == "app_charge" -> "🏠"
+            s.value == "find_me" -> "🔔"
+            s.value == "get_status" -> "🔋"
+            s.value == "app_start_collect_dust" -> "🗑"
+            s.value == "app_start_wash" -> "🧼"
+            s.value == "app_stop_wash" -> "⛔"
+            s.value.startsWith("set_water") -> "💧"
+            s.value.startsWith("set_custom_mode") -> "🌀"
+            else -> "●"
+        }
+    }
+
+    private val LEAD = Regex("^[^\\p{L}\\p{N}]+")
+
+    /** Teksten uden ikon foran (fx "🏠 HJEM" bliver til "HJEM"). */
+    fun plainText(label: String): String = label.replace(LEAD, "").trim()
+
+    /** Det, knappen skal vise, efter widgettens valg af ikon og tekst. */
+    fun shown(s: Slot, mode: Int): String {
+        if (mode == 0) return s.label
+        val txt = plainText(s.label)
+        val icon = iconFor(s)
+        return when (mode) {
+            1 -> if (txt.isEmpty()) icon else icon + "\n" + txt
+            2 -> if (s.kind == "room" && txt.isNotEmpty()) icon + "\n" + txt else icon
+            else -> if (txt.isEmpty()) s.label else txt
+        }
+    }
+
     /** Færdige forslag til knapperne, som bruges, når man laver en ny widget. */
     fun presetGroup(i: Int): G {
         fun s(label: String, v: String) = Slot(Lang.tr(label), "cmd", v, defaultColor("cmd", v))
@@ -221,7 +262,7 @@ object Cfg {
                 o.optString("title", ""), o.optBoolean("showTitle", false), pc(o.optInt("tc", 6)), o.optInt("ts", 0),
                 pc(o.optInt("bg", 0)), pc(o.optInt("fr", 6)), o.optInt("tsz", 0),
                 o.optBoolean("pages", false), o.optBoolean("sw", false), o.optBoolean("grad", false),
-                o.optInt("nav", 3).coerceIn(1, 5), o.optBoolean("spn", false)
+                o.optInt("nav", 3).coerceIn(1, 5), o.optBoolean("spn", false), o.optInt("im", 0).coerceIn(0, 3)
             )
         } catch (e: Exception) { null }
     }
@@ -233,7 +274,7 @@ object Cfg {
             .put("title", w.title).put("showTitle", w.showTitle).put("tc", w.titleColor).put("ts", w.titleSize)
             .put("bg", w.bg).put("fr", w.frame).put("tsz", w.textSize)
             .put("pages", w.pages).put("sw", w.switchBtn).put("grad", w.gradient)
-            .put("nav", w.navSize).put("spn", w.speakNav).toString()).apply()
+            .put("nav", w.navSize).put("spn", w.speakNav).put("im", w.iconMode).toString()).apply()
     }
 
     fun remove(p: SharedPreferences, id: Int) {

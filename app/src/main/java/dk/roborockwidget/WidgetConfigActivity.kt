@@ -37,6 +37,7 @@ class WidgetConfigActivity : Activity() {
     private var gradient = false
     private var navSize = 3
     private var speakNav = false
+    private var iconMode = 0
     private var scenes: List<Pair<Long, String>> = emptyList()
     private var sceneStatus = ""
     private lateinit var root: LinearLayout
@@ -127,7 +128,7 @@ class WidgetConfigActivity : Activity() {
         magnify = w.magnify; title = w.title; showTitle = w.showTitle
         titleColor = w.titleColor; titleSize = w.titleSize; bg = w.bg; frame = w.frame; textSize = w.textSize
         pages = w.pages; switchBtn = w.switchBtn; gradient = w.gradient
-        navSize = w.navSize; speakNav = w.speakNav
+        navSize = w.navSize; speakNav = w.speakNav; iconMode = w.iconMode
         layouts.clear(); include.clear()
         for (r in w.robots) {
             val lst = ArrayList<GS>()
@@ -286,6 +287,19 @@ class WidgetConfigActivity : Activity() {
             }
         }
 
+        card {
+            add(Ui.label(this, "Knapper og status"))
+            add(choice("Knapper viser: " + Lang.tr(Cfg.ICON_MODES[iconMode]), Theme.neutral) {
+                Ui.pick(this, "Hvad skal knapperne vise?", Cfg.ICON_MODES) { z -> iconMode = z; build() }
+            })
+            add(Ui.sub(this, "Ikon og tekst, kun ikon eller kun tekst. Ikonerne vælges efter knappens funktion (▶ start, ⏸ pause, 🏠 hjem ...)."))
+            add(choice("Størrelse på statuslinje: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]), Theme.neutral) {
+                Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { z ->
+                    p.edit().putInt("statsz", z).apply(); StatusLine.refreshWidgets(this); build()
+                }
+            })
+        }
+
         if (advanced) {
             card {
                 add(Ui.label(this, "Hele widgetten"))
@@ -311,11 +325,6 @@ class WidgetConfigActivity : Activity() {
                     Ui.pick(this, "Tekststørrelse (alle knapper)", listOf("Automatisk") + Cfg.SIZE_NAMES) { z ->
                         textSize = if (z == 0) 0 else Cfg.SIZE_VALUES[z - 1]
                         build()
-                    }
-                })
-                add(choice("Størrelse på statuslinje: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]), Theme.neutral) {
-                    Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { z ->
-                        p.edit().putInt("statsz", z).apply(); StatusLine.refreshWidgets(this); build()
                     }
                 })
                 add(onOff("LUP", magnify) { magnify = !magnify })
@@ -524,7 +533,7 @@ class WidgetConfigActivity : Activity() {
                 Cfg.G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols, g.slots.take(g.count), g.say)
             })
         }
-        Cfg.save(p, widgetId, Cfg.W(robots, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize, pages, switchBtn, gradient, navSize, speakNav))
+        Cfg.save(p, widgetId, Cfg.W(robots, magnify, title, showTitle, titleColor, titleSize, bg, frame, textSize, pages, switchBtn, gradient, navSize, speakNav, iconMode))
         p.edit().putString("act_$widgetId", devs[devIdx].duid).putInt("pg_$widgetId", 0).apply()
         RoborockWidget.refresh(this, AppWidgetManager.getInstance(this), widgetId)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))

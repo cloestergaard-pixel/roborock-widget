@@ -308,7 +308,7 @@ class RoborockWidget : AppWidgetProvider() {
                 while (k < cols && i < n) {
                     val s = g.slots[i]
                     val fixed = if (s.size > 0) s.size else w.textSize
-                    val fit = TextFit.fit(s.label, cellW * 0.94f, cellH * 0.90f, sd, protect, fixed)
+                    val fit = TextFit.fit(Cfg.shown(s, w.iconMode), cellW * 0.94f, cellH * 0.90f, sd, protect, fixed)
                     val lineCount = fit.text.split("\n").size.coerceIn(1, 8)
                     val c2idx = if (s.color2 >= 0) s.color2 else if (w.gradient) Cfg.PAIR[s.col.coerceIn(0, 9)] else -1
                     val b: RemoteViews
