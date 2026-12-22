@@ -115,9 +115,31 @@ object Cfg {
         "START, PAUSE og HJEM under hinanden"
     )
 
+    /**
+     * Standardfarver efter funktion (indeks i COLOR_NAMES):
+     * start = grøn, pause = orange, stop = rød, hjem = blå, find = lyserød, status = hvid,
+     * rum = lilla, kort = cyan, tale = hvid, rutiner = lime, vand og tømning = cyan, sugekraft = gul.
+     */
+    fun defaultColor(kind: String, value: String): Int = when (kind) {
+        "room" -> 6
+        "map" -> 1
+        "voice" -> 4
+        "scene" -> 9
+        else -> when {
+            value == "app_start" -> 2
+            value == "app_pause" -> 3
+            value == "app_stop" || value == "app_stop_wash" -> 7
+            value == "app_charge" -> 8
+            value == "find_me" -> 5
+            value == "get_status" -> 4
+            value.startsWith("set_water") || value == "app_start_wash" || value == "app_start_collect_dust" -> 1
+            else -> 0
+        }
+    }
+
     /** Færdige forslag til knapperne, som bruges, når man laver en ny widget. */
     fun presetGroup(i: Int): G {
-        fun s(label: String, v: String) = Slot(Lang.tr(label), "cmd", v)
+        fun s(label: String, v: String) = Slot(Lang.tr(label), "cmd", v, defaultColor("cmd", v))
         return when (i) {
             1 -> G(cols = 2, slots = listOf(s("START", "app_start"), s("PAUSE", "app_pause"), s("STOP", "app_stop"),
                 s("HJEM", "app_charge"), s("FIND", "find_me"), s("STATUS", "get_status")))

@@ -33,10 +33,10 @@ class MapView(ctx: Context) : View(ctx) {
     private val sdens = ctx.resources.displayMetrics.scaledDensity
 
     private val PALETTE = intArrayOf(
-        0xFFFFB74D.toInt(), 0xFF81D4FA.toInt(), 0xFFA5D6A7.toInt(), 0xFFF48FB1.toInt(),
-        0xFFCE93D8.toInt(), 0xFF80CBC4.toInt(), 0xFFEF9A9A.toInt(), 0xFFBCAAA4.toInt()
+        0xFFFFB74D.toInt(), 0xFF81D4FA.toInt(), 0xFFF48FB1.toInt(), 0xFFCE93D8.toInt(),
+        0xFF9FA8DA.toInt(), 0xFFFFF59D.toInt(), 0xFFB39DDB.toInt(), 0xFFBCAAA4.toInt()
     )
-    private val SEL = 0xFFFFEB3B.toInt()
+    private val SEL = 0xFF43A047.toInt()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
     private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; style = Paint.Style.STROKE; color = Color.WHITE }

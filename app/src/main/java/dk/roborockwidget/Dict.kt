@@ -606,6 +606,7 @@ object Dict {
         "ALMINDELIGE SKINS (FARVERIGE)" to Pair("REGULAR SKINS (COLORFUL)", "NORMALE SKINS (FARBENFROH)"),
         "HØJ KONTRAST (ÆLDRE OG SVAGTSYNEDE)" to Pair("HIGH CONTRAST (ELDERLY AND LOW VISION)", "HOHER KONTRAST (ÄLTERE UND SEHBEHINDERTE)"),
         "Solnedgang" to Pair("Sunset", "Sonnenuntergang"),
+        "🎨 STANDARDFARVER PÅ KNAPPERNE" to Pair("🎨 DEFAULT COLORS ON THE BUTTONS", "🎨 STANDARDFARBEN FÜR DIE TASTEN"),
         "Hav" to Pair("Ocean", "Meer"),
         "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),

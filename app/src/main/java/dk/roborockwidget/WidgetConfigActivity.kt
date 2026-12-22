@@ -309,6 +309,11 @@ class WidgetConfigActivity : Activity() {
 
         for (gi in groups.indices) buildGroup(gi, groups[gi], advanced)
 
+        add(choice("🎨 STANDARDFARVER PÅ KNAPPERNE", Theme.neutral) {
+            groups.forEach { g -> g.slots.indices.forEach { k -> val s = g.slots[k]; g.slots[k] = s.copyOf(color = Cfg.defaultColor(s.kind, s.value), color2 = -1) } }
+            build()
+        })
+
         if (advanced && groups.size < Cfg.MAX_GROUPS) {
             add(choice(if (pages) "+ TILFØJ SIDE" else "+ TILFØJ GRUPPE", Ui.GREEN) {
                 val g = GS("Gruppe ${groups.size + 1}", true, 6, 0, 0, 6, 2, 2, Cfg.defaults().take(2).toMutableList())
@@ -418,7 +423,7 @@ class WidgetConfigActivity : Activity() {
 
     private fun setSlot(gi: Int, i: Int, s: Cfg.Slot) {
         val old = groups[gi].slots[i]
-        groups[gi].slots[i] = s.copyOf(color = old.color, size = old.size, say = "", color2 = old.color2)
+        groups[gi].slots[i] = s.copyOf(color = if (old.color == 0) Cfg.defaultColor(s.kind, s.value) else old.color, size = old.size, say = "", color2 = old.color2)
         build()
     }
 
