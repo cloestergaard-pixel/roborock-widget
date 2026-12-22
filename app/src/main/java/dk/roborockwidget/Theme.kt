@@ -34,8 +34,11 @@ object Theme {
         T("Skov", 0, c(0xFF06210F), c(0xFF0F3D1E), c(WHITE), c(0xFF8BC34A), c(0xFF00A86B), c(0xFF133A22), c(0xFFE3F5D8), false, "sans-serif-medium", 3, 15, true),
         T("Grafit", 0, c(0xFF121417), c(0xFF2A2F36), c(WHITE), c(0xFFB0BEC5), c(0xFF4FC3F7), c(0xFF1E2227), c(0xFFECEFF1), false, "sans-serif-medium", 1, 14, true),
         T("Lavendel (lys)", 0, c(0xFFF7F3FF), c(0xFFE6DCFF), c(0xFF1B1030), c(0xFF7E57C2), c(0xFFEC407A), c(WHITE), c(0xFF4A3B78), true, "sans-serif-medium", 5, 12, true),
-        T("Mint (lys)", 0, c(0xFFF2FFFB), c(0xFFD5F5EC), c(0xFF0B2A24), c(0xFF00A88F), c(0xFF0984E3), c(WHITE), c(0xFF0B5345), true, "sans-serif-medium", 5, 8, true)
+        T("Mint (lys)", 0, c(0xFFF2FFFB), c(0xFFD5F5EC), c(0xFF0B2A24), c(0xFF00A88F), c(0xFF0984E3), c(WHITE), c(0xFF0B5345), true, "sans-serif-medium", 5, 8, true),
+        // Samme udseende som i manualen: mørkeblå skærm, mørke kort og farvede knapper
+        T("Manual (mørkeblå)", 0, c(0xFF0F1620), c(0xFF0F1620), c(WHITE), c(0xFF1565C0), c(0xFF1565C0), c(0xFF1E2A38), c(0xFF455A64), false, "sans-serif-medium", 0, 6, false)
     )
+    const val MANUAL_IDX = 14
 
     @Volatile var idx = 0
     val cur: T get() = ALL[idx.coerceIn(0, ALL.size - 1)]
@@ -45,6 +48,11 @@ object Theme {
     val panel: Int get() = cur.panel
     val neutral: Int get() = cur.neutral
     val light: Boolean get() = cur.light
+    val isManual: Boolean get() = idx == MANUAL_IDX
+    /** Overskrifter: hvide i manual-udseendet, ellers skinnets accentfarve. */
+    val titleColor: Int get() = if (isManual) 0xFFFFFFFF.toInt() else cur.accent
+    /** Små overskrifter: orange i manual-udseendet. */
+    val labelColor: Int get() = if (isManual) 0xFFFFB74D.toInt() else cur.accent
     val dialog: Int get() = if (light) AlertDialog.THEME_DEVICE_DEFAULT_LIGHT else AlertDialog.THEME_DEVICE_DEFAULT_DARK
     /** Høj kontrast-skin (ældre og svagtsynede)? */
     val elder: Boolean get() = cur.group == 1
@@ -59,7 +67,10 @@ object Theme {
     }
 
     fun init(ctx: Context) {
-        idx = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getInt("theme", 0)
+        val sp = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        // Engangs: skift til det nye udseende fra manualen
+        if (!sp.getBoolean("theme_v2", false)) sp.edit().putInt("theme", MANUAL_IDX).putBoolean("theme_v2", true).apply()
+        idx = sp.getInt("theme", MANUAL_IDX)
     }
 
     fun set(ctx: Context, i: Int) {

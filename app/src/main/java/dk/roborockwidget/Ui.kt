@@ -31,9 +31,11 @@ class RButton(ctx: Context) : Button(ctx) {
 /** Fælles udseende: runde knapper, kort og tydelig tekst. */
 object Ui {
     val YELLOW: Int get() = Theme.accent
-    val GREEN = 0xFF00E676.toInt()
-    val RED = 0xFFFF3D3D.toInt()
-    val ORANGE = 0xFFFF9100.toInt()
+    val GREEN: Int get() = if (Theme.isManual) 0xFF2E7D32.toInt() else 0xFF00E676.toInt()
+    val RED: Int get() = if (Theme.isManual) 0xFFB71C1C.toInt() else 0xFFFF3D3D.toInt()
+    val ORANGE: Int get() = if (Theme.isManual) 0xFFF9A825.toInt() else 0xFFFF9100.toInt()
+    val BLUE = 0xFF1565C0.toInt()
+    val PURPLE = 0xFF6A1B9A.toInt()
 
     /** Sort tekst på lyse farver og hvid tekst på mørke. */
     fun contrast(bg: Int): Int {
@@ -99,11 +101,11 @@ object Ui {
     }
 
     fun label(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 22f; setTextColor(Theme.accent); typeface = Theme.typeface(); setPadding(0, 34, 0, 8)
+        text = Lang.tr(t); textSize = 22f; setTextColor(if (Theme.isManual && t.startsWith("✔")) 0xFF66BB6A.toInt() else Theme.labelColor); typeface = Theme.typeface(); setPadding(0, 34, 0, 8)
     }
 
     fun title(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 36f; setTextColor(Theme.accent); typeface = Theme.typeface()
+        text = Lang.tr(t); textSize = 36f; setTextColor(Theme.titleColor); typeface = Theme.typeface()
     }
 
     fun body(ctx: Context, t: String) = TextView(ctx).apply {
@@ -118,14 +120,14 @@ object Ui {
     /** Lille sektionsoverskrift. */
     fun section(ctx: Context, t: String) = TextView(ctx).apply {
         text = Lang.tr(t).uppercase(); textSize = 17f; letterSpacing = 0.12f
-        setTextColor(alpha(Theme.text, 190)); typeface = Theme.typeface(); setPadding(8, 44, 0, 4)
+        setTextColor(if (Theme.isManual) 0xFFFFB74D.toInt() else alpha(Theme.text, 190)); typeface = Theme.typeface(); setPadding(8, 44, 0, 4)
     }
 
     /** Kort med afrundede hjørner. */
     fun card(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(Theme.panel); cornerRadius = 34f; setStroke(3, alpha(Theme.accent, 110))
+            setColor(Theme.panel); cornerRadius = 34f; if (!Theme.isManual) setStroke(3, alpha(Theme.accent, 110))
         }
         setPadding(32, 18, 32, 34)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 26 }

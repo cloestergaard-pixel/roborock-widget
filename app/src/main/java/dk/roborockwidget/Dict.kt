@@ -607,6 +607,7 @@ object Dict {
         "HØJ KONTRAST (ÆLDRE OG SVAGTSYNEDE)" to Pair("HIGH CONTRAST (ELDERLY AND LOW VISION)", "HOHER KONTRAST (ÄLTERE UND SEHBEHINDERTE)"),
         "Solnedgang" to Pair("Sunset", "Sonnenuntergang"),
         "Hav" to Pair("Ocean", "Meer"),
+        "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),
         "Grafit" to Pair("Graphite", "Graphit"),
         "Lavendel (lys)" to Pair("Lavender (light)", "Lavendel (hell)"),

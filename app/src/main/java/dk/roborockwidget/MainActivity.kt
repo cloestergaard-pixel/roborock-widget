@@ -109,11 +109,11 @@ class MainActivity : Activity() {
                     runOnUiThread { note = ""; build() }
                 }.start()
             })
-            status.addView(btn("📅 TIDSPLAN (SE OG ÆNDRE)", Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
+            status.addView(btn("📅 TIDSPLAN (SE OG ÆNDRE)", if (Theme.isManual) Theme.neutral else Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
             status.addView(btn("STØRRELSE PÅ STATUSLINJE: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]).uppercase(), Theme.neutral) {
                 Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { w -> p.edit().putInt("statsz", w).apply(); StatusLine.refreshWidgets(this); build() }
             })
-            status.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
+            status.addView(btn("🗺 KORT OVER HJEMMET", if (Theme.isManual) Ui.BLUE else Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
             status.addView(btn("OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Theme.neutral) { startActivity(Intent(this, WizardActivity::class.java)) })
         }
         root.addView(status)
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
         val adv = Ui.card(this)
         adv.addView(onOff("AVANCEREDE FUNKTIONER", "adv", false))
         adv.addView(Ui.sub(this, "Giver grupper, farver, overskrifter, flere funktioner og meget mere, når du indstiller en widget."))
-        adv.addView(btn("🎤 TALESTYRING", Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
+        adv.addView(btn("🎤 TALESTYRING", if (Theme.isManual) Ui.PURPLE else Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
         root.addView(adv)
 
         root.addView(Ui.section(this, "Overfør opsætning til en anden telefon"))
@@ -210,7 +210,7 @@ class MainActivity : Activity() {
             c.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
             c.addView(Ui.body(this, "Tilføj en widget: hold fingeren på hjemmeskærmen, vælg Widgets og derefter Roborock.").apply { setPadding(0, 0, 0, 0) })
             c.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
-            c.addView(btn("📅 TIDSPLAN", Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
+            c.addView(btn("📅 TIDSPLAN", if (Theme.isManual) Theme.neutral else Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
         }
         root.addView(c)
         root.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })

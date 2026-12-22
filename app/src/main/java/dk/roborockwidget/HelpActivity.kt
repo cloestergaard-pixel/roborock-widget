@@ -16,7 +16,7 @@ class HelpActivity : Activity() {
         for ((t, body) in Help.sections()) {
             val c = Ui.card(this)
             c.addView(TextView(this).apply {
-                text = t; textSize = 26f; setTextColor(Theme.accent); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, 22, 0, 6)
+                text = t; textSize = 26f; setTextColor(Theme.labelColor); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, 22, 0, 6)
             })
             c.addView(TextView(this).apply {
                 text = body; textSize = 22f; setTextColor(Theme.text); setLineSpacing(8f, 1f)
