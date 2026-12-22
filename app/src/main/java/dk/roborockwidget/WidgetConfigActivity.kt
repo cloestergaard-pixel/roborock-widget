@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.InputType
+import android.graphics.Color
 import android.widget.*
 
 class WidgetConfigActivity : Activity() {
@@ -166,6 +167,18 @@ class WidgetConfigActivity : Activity() {
 
     private fun choice(t: String, bg: Int = Ui.YELLOW, onClick: () -> Unit) = Ui.button(this, t, bg, 180).apply {
         setOnClickListener { Fb.tap(this@WidgetConfigActivity); onClick() }
+    }
+
+    /** Samme farver som knappen får på widgetten, inklusive toning. */
+    private fun Button.likeWidget(s: Cfg.Slot) = apply {
+        val c1 = Cfg.COLOR_VALUES[s.col.coerceIn(0, 9)]
+        val c2i = if (s.color2 >= 0) s.color2 else if (gradient) Cfg.PAIR[s.col.coerceIn(0, 9)] else -1
+        if (c2i >= 0) {
+            val c2 = Cfg.COLOR_VALUES[c2i.coerceIn(0, 9)]
+            background = Ui.toned(c1, c2)
+            val m = Color.rgb((Color.red(c1) + Color.red(c2)) / 2, (Color.green(c1) + Color.green(c2)) / 2, (Color.blue(c1) + Color.blue(c2)) / 2)
+            setTextColor(Ui.contrast(m))
+        } else setBackgroundColor(c1)
     }
 
     private fun onOff(label: String, on: Boolean, toggle: () -> Unit) =
@@ -376,7 +389,7 @@ class WidgetConfigActivity : Activity() {
             card {
                 val prefix = if (multi) "G${gi + 1} " else ""
                 add(Ui.label(this, prefix + "Knap ${i + 1}"))
-                add(choice(g.slots[i].label, Cfg.COLOR_VALUES[g.slots[i].col]) { pickAction(gi, i) })
+                add(choice(g.slots[i].label) { pickAction(gi, i) }.likeWidget(g.slots[i]))
                 if (advanced) {
                     val key = "${devs[devIdx].duid}:$gi:$i"
                     add(choice("Tale: " + g.slots[i].say.ifBlank { "automatisk" }, Theme.neutral) { editSay(gi, i) })
@@ -388,7 +401,7 @@ class WidgetConfigActivity : Activity() {
                                 g.slots[i] = g.slots[i].copyOf(color = c)
                                 build()
                             }
-                        }.apply { setBackgroundColor(Cfg.COLOR_VALUES[g.slots[i].col]) })
+                        }.likeWidget(g.slots[i]))
                         val c2 = g.slots[i].color2
                         add(choice("Tone til: " + if (c2 >= 0) Cfg.COLOR_NAMES[c2] else "ingen (ensfarvet)", if (c2 >= 0) Cfg.COLOR_VALUES[c2] else Theme.neutral) {
                             Ui.pick(this, "Tone til (farve 2)", listOf("Ingen (ensfarvet)") + Cfg.COLOR_NAMES, intArrayOf(Theme.neutral) + Cfg.COLOR_VALUES) { z ->

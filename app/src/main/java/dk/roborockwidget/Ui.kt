@@ -75,6 +75,16 @@ object Ui {
         }
     }
 
+    /** Knap med toning mellem to farver (som på widgetten). */
+    fun toned(c1: Int, c2: Int, radius: Float = 30f): Drawable {
+        val normal = shape(c1, c2, radius)
+        val pressed = shape(darker(c1), darker(c2), radius).apply { setStroke(6, Theme.text) }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
     fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = RButton(ctx).apply {
         text = Lang.tr(t)
         setBackgroundColor(bg)
