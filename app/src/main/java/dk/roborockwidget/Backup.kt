@@ -97,7 +97,8 @@ object Backup {
             if (!keep) e.remove(k)
         }
         for (k in prefs.keys()) {
-            val x = prefs.getJSONObject(k)
+            if (!fileHasLogin && k in LOGIN) continue
+            val x = prefs.optJSONObject(k) ?: continue
             when (x.optString("t")) {
                 "b" -> e.putBoolean(k, x.optBoolean("v"))
                 "i" -> e.putInt(k, x.optInt("v"))
@@ -113,7 +114,7 @@ object Backup {
         if (tpl.isNotEmpty()) ids.forEachIndexed { i, id -> e.putString("w_$id", tpl[i % tpl.size]) }
         val pin = o.optString("pin", "")
         if (pin.isNotEmpty()) e.putBoolean("locked", true)
-        e.putBoolean("wizard_done", true)
+        e.putBoolean("wizard_done", true).putBoolean("theme_v2", true)
         e.apply()
         try { Lang.init(ctx); Theme.init(ctx); Monitor.schedule(ctx) } catch (_: Throwable) {}
         StatusLine.refreshWidgets(ctx)

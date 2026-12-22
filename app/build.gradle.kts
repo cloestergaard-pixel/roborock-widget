@@ -9,8 +9,8 @@ android {
         applicationId = "dk.roborockwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 48
-        versionName = "10.6"
+        versionCode = 49
+        versionName = "10.7"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
