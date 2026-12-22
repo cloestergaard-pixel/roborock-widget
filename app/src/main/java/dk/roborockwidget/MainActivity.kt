@@ -169,6 +169,12 @@ class MainActivity : Activity() {
         al.addView(Ui.sub(this, "Tjekker hvert 15. minut, mens telefonen har internet. Stor tekst bruges med høj kontrast-skins."))
         root.addView(al)
 
+        root.addView(Ui.section(this, "Log"))
+        val lg = Ui.card(this)
+        lg.addView(onOff("LOG OVER RENGØRING OG HÆNDELSER", "log_on", true))
+        lg.addView(btn("📋 SE LOGGEN", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) })
+        root.addView(lg)
+
         root.addView(Ui.section(this, "Avanceret"))
         val adv = Ui.card(this)
         adv.addView(onOff("AVANCEREDE FUNKTIONER", "adv", false))

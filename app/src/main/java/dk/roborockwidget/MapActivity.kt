@@ -226,7 +226,7 @@ class MapActivity : Activity() {
     }
 
     private fun moreMenu() {
-        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN")
+        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN")
         Ui.pick(this, "Flere valg", items) { w ->
             when (w) {
                 0 -> nameDialog()
@@ -234,6 +234,7 @@ class MapActivity : Activity() {
                 2 -> layersDialog()
                 3 -> Ui.pick(this, "Størrelse på punkt", SPOT_SIZES) { s -> p.edit().putInt("spotsz", s).apply(); mv.spotSideM = SPOT_M[s]; mv.invalidate() }
                 4 -> startActivity(android.content.Intent(this, ScheduleActivity::class.java).putExtra("duid", duid))
+                5 -> startActivity(android.content.Intent(this, LogActivity::class.java))
             }
         }
     }

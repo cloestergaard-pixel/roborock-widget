@@ -64,6 +64,7 @@ object Monitor {
                 if (fails >= 3 && !offNotified && p.getBoolean("al_off", true)) {
                     Alerts.notify(ctx, base + 4, "📵", "Støvsugeren svarer ikke", prefix + "Tjek, at den er tændt og har wifi.")
                     offNotified = true
+                    EventLog.add(p, "📵", "Støvsugeren svarer ikke", if (devs.size > 1) dv.name else null)
                 }
                 p.edit().putString(key, "$lastState,${last?.getOrNull(1) ?: -1},$lastErr,${if (low) 1 else 0},$fails,${if (offNotified) 1 else 0}").apply()
                 continue
@@ -73,6 +74,21 @@ object Monitor {
             StatusLine.save(p, dv.duid, st.state, st.battery)
             StatusLine.saveExtra(p, dv.duid, st)
             Rr.refreshPlanSummary(p, dv.duid)
+            val rn = if (devs.size > 1) dv.name else null
+            if (lastState != st.state && lastState != -1) {
+                if (st.state in ACTIVE && lastState !in ACTIVE) EventLog.add(p, "▶", "Rengøring startet", rn)
+                else if (st.state == 10 && lastState != 10) EventLog.add(p, "⏸", "Sat på pause", rn)
+                else if ((st.state == 6 || st.state == 15) && lastState !in listOf(6, 15)) EventLog.add(p, "🏠", "Kører hjem til laderen", rn)
+                else if ((st.state == 8 || st.state == 100) && lastState !in listOf(8, 100)) EventLog.add(p, "🔌", "Står på laderen (batteri ${st.battery}%)", rn)
+            }
+            if (lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10) {
+                val ct0 = p.getString("lastclean_${dv.duid}", null)?.split(",")
+                val sec0 = maxOf(st.cleanSec, ct0?.getOrNull(0)?.toIntOrNull() ?: 0)
+                val m20 = maxOf(st.cleanM2, ct0?.getOrNull(1)?.toIntOrNull() ?: 0)
+                EventLog.add(p, "✅", "Rengøring færdig" + (if (sec0 > 0) ": ${maxOf(1, sec0 / 60)} min" else "") + (if (m20 > 0) ", $m20 m²" else ""), rn)
+            }
+            if (st.error != 0 && st.error != lastErr) EventLog.add(p, "⚠", ErrorCodes.text(st.error), rn)
+            if (st.waterShort == 1 && !p.getBoolean("wat_${dv.duid}", false)) EventLog.add(p, "💧", "Vandtanken er tom", rn)
             if (st.state in ACTIVE && (st.cleanSec > 0 || st.cleanM2 > 0)) p.edit().putString("lastclean_${dv.duid}", "${st.cleanSec},${st.cleanM2}").apply()
 
             if (p.getBoolean("al_done", true) && lastState in ACTIVE && st.state !in ACTIVE && st.state != 12 && st.state != 10) {
@@ -114,6 +130,7 @@ object Monitor {
             val charging = st.state == 8 || st.state == 100
             if (p.getBoolean("al_batt", true)) {
                 if (st.battery in 0..20 && !charging && !low) {
+                    EventLog.add(p, "🔋", "Lavt batteri: ${st.battery}%", if (devs.size > 1) dv.name else null)
                     Alerts.notify(ctx, base + 3, "🔋", "Lavt batteri", prefix + "Batteriet er lavt: ${st.battery}%", dv.duid, false)
                     low = true
                 }

@@ -415,7 +415,9 @@ object Rr {
     /** Rengør et lille område (kortets egne enheder, mm). */
     fun spotClean(p: SharedPreferences, duid: String, x1: Int, y1: Int, x2: Int, y2: Int, repeat: Int = 1): Boolean {
         val zone = JSONArray().put(minOf(x1, x2)).put(minOf(y1, y2)).put(maxOf(x1, x2)).put(maxOf(y1, y2)).put(repeat)
-        return exchange(p, duid, "app_zoned_clean", JSONArray().put(zone), 5) != null
+        val ok = exchange(p, duid, "app_zoned_clean", JSONArray().put(zone), 5) != null
+        if (ok) EventLog.add(p, "📱", "Punktrengøring startet fra kortet")
+        return ok
     }
 
     /** Henter kortet fra støvsugeren (kan komme i flere dele). */
@@ -616,6 +618,10 @@ object Rr {
         val method = spec.substringBefore('|')
         val params = if (spec.contains('|')) JSONArray(spec.substringAfter('|')) else JSONArray()
         val r = exchange(p, duid, method, params, 5)
+        if (r != null) {
+            val nm = mapOf("app_start" to "Start", "app_pause" to "Pause", "app_stop" to "Stop", "app_charge" to "Sendt hjem", "find_me" to "Find støvsuger")[method]
+            if (nm != null) EventLog.add(p, "📱", "Sendt fra telefonen: $nm")
+        }
         return if (r != null) describe(method, r) else "Sendt (intet svar)"
     }
 
@@ -680,6 +686,7 @@ object Rr {
         steps.add(Pair("app_segment_clean", segmentParams(ids, times)))
         val r = exchangeSteps(p, duid, steps, 5)
         val last = r.last() ?: return "Sendt (intet svar)"
+        EventLog.add(p, "📱", "Rumrengøring startet fra telefonen: " + EventLog.segNames(p, duid, ids) + (if (times > 1) " ($times gange)" else ""))
         return describe("app_segment_clean", last)
     }
 
