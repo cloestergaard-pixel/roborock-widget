@@ -190,17 +190,13 @@ class MainActivity : Activity() {
 
         root.addView(Ui.section(this, "Lås opsætningen"))
         val lk = Ui.card(this)
-        lk.addView(Ui.sub(this, "Når opsætningen er låst, kan indstillinger og widgets ikke ændres uden koden. Kort, tidsplan og knapperne virker som normalt. Glemmer du koden, skal appen afinstalleres og installeres igen."))
-        lk.addView(btn("🔒 LÅS OPSÆTNINGEN PÅ DENNE TELEFON", Ui.RED) {
-            Ui.askText(this, "Vælg en kode (mindst 4 tegn)", "Kode", "") { c1 ->
-                if (c1.trim().length < 4) { Toast.makeText(this, Lang.tr("Koden skal være mindst 4 tegn"), Toast.LENGTH_LONG).show(); return@askText }
-                Ui.askText(this, "Skriv koden igen", "Kode", "") { c2 ->
-                    if (c1.trim() == c2.trim()) {
-                        p.edit().putBoolean("locked", true).putString("lockpin", c1.trim()).apply()
-                        Toast.makeText(this, Lang.tr("Opsætningen er låst"), Toast.LENGTH_LONG).show(); build()
-                    } else Toast.makeText(this, Lang.tr("Koderne er ikke ens"), Toast.LENGTH_LONG).show()
-                }
-            }
+        lk.addView(Ui.sub(this, "Når opsætningen er låst, kan indstillinger og widgets ikke ændres ved en fejl. Kort, tidsplan og knapperne virker som normalt. Du kan låse op igen med en knap."))
+        lk.addView(btn("🔒 LÅS OPSÆTNINGEN", Ui.RED) {
+            android.app.AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vil du låse opsætningen?"))
+                .setPositiveButton(Lang.tr("JA, LÅS")) { _, _ ->
+                    p.edit().putBoolean("locked", true).apply()
+                    Toast.makeText(this, Lang.tr("Opsætningen er låst"), Toast.LENGTH_LONG).show(); build()
+                }.setNegativeButton(Lang.tr("ANNULLER"), null).show()
         })
         root.addView(lk)
 
@@ -230,12 +226,10 @@ class MainActivity : Activity() {
         }
         root.addView(c)
         root.addView(btn("➕ LÆG EN WIDGET PÅ HJEMMESKÆRMEN", Ui.GREEN) { pinWidget() })
-        root.addView(btn("🔒 LÅS OP OPSÆTNING", Theme.neutral) {
-            Ui.askText(this, "Skriv koden for at låse op", "Kode", "") { code ->
-                if (code.trim() == (p.getString("lockpin", "") ?: "")) {
-                    p.edit().putBoolean("locked", false).apply(); build()
-                } else Toast.makeText(this, Lang.tr("Forkert kode"), Toast.LENGTH_LONG).show()
-            }
+        root.addView(btn("🔓 LÅS OP OPSÆTNING", Theme.neutral) {
+            android.app.AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vil du låse opsætningen op?"))
+                .setPositiveButton(Lang.tr("JA, LÅS OP")) { _, _ -> p.edit().putBoolean("locked", false).apply(); build() }
+                .setNegativeButton(Lang.tr("ANNULLER"), null).show()
         })
     }
 
@@ -278,12 +272,10 @@ class MainActivity : Activity() {
             val withLogin = (w == 0)
             Ui.pick(this, "Skal opsætningen låses på den anden telefon?", listOf(
                 "NEJ – den kan ændres frit",
-                "JA – den kan ikke ændres uden en kode"
+                "JA – den kan ikke ændres ved en fejl"
             )) { l ->
-                if (l == 0) { if (apk) doApk(withLogin, null) else doExport(withLogin, null) }
-                else Ui.askText(this, "Vælg en kode (fx 4 tal). Du skal bruge den til at låse op.", "Kode", "") { code ->
-                    if (apk) doApk(withLogin, code.trim()) else doExport(withLogin, code.trim())
-                }
+                val lock = if (l == 0) null else "1"
+                if (apk) doApk(withLogin, lock) else doExport(withLogin, lock)
             }
         }
     }

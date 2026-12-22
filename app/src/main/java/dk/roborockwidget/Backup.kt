@@ -112,7 +112,7 @@ object Backup {
         val ids = widgetIds(ctx)
         if (tpl.isNotEmpty()) ids.forEachIndexed { i, id -> e.putString("w_$id", tpl[i % tpl.size]) }
         val pin = o.optString("pin", "")
-        if (pin.isNotEmpty()) e.putBoolean("locked", true).putString("lockpin", pin)
+        if (pin.isNotEmpty()) e.putBoolean("locked", true)
         e.putBoolean("wizard_done", true)
         e.apply()
         try { Lang.init(ctx); Theme.init(ctx); Monitor.schedule(ctx) } catch (_: Throwable) {}
