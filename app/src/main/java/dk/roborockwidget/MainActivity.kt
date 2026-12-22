@@ -41,6 +41,13 @@ class MainActivity : Activity() {
         setOnClickListener { Fb.tap(this@MainActivity); click() }
     }
 
+    /** To knapper ved siden af hinanden (manual-udseendet). */
+    private fun pairRow(a: Button, b: Button) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        listOf(a, b).forEach { x -> addView(x, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 6; rightMargin = 6; topMargin = 0 }) }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
     private fun pickSkin(group: Int) {
         val ix = Theme.indices(group)
         Ui.pick(this, "Skin", ix.map { Theme.ALL[it].name }, ix.map { Theme.ALL[it].bg }.toIntArray()) { i ->
@@ -109,11 +116,17 @@ class MainActivity : Activity() {
                     runOnUiThread { note = ""; build() }
                 }.start()
             })
-            status.addView(btn("📅 TIDSPLAN (SE OG ÆNDRE)", if (Theme.isManual) Theme.neutral else Ui.YELLOW) { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) })
+            val schedGo = { startActivity(Intent(this, ScheduleActivity::class.java).putExtra("duid", devs.first().duid)) }
+            val mapGo = { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) }
+            if (Theme.isManual) {
+                status.addView(pairRow(btn("📅 TIDSPLAN", Theme.neutral) { schedGo() }, btn("🗺 KORT", Ui.BLUE) { mapGo() }).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = 14 })
+            } else {
+                status.addView(btn("📅 TIDSPLAN (SE OG ÆNDRE)", Ui.YELLOW) { schedGo() })
+            }
             status.addView(btn("STØRRELSE PÅ STATUSLINJE: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]).uppercase(), Theme.neutral) {
                 Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { w -> p.edit().putInt("statsz", w).apply(); StatusLine.refreshWidgets(this); build() }
             })
-            status.addView(btn("🗺 KORT OVER HJEMMET", if (Theme.isManual) Ui.BLUE else Ui.GREEN) { startActivity(Intent(this, MapActivity::class.java).putExtra("duid", devs.first().duid)) })
+            if (!Theme.isManual) status.addView(btn("🗺 KORT OVER HJEMMET", Ui.GREEN) { mapGo() })
             status.addView(btn("OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Theme.neutral) { startActivity(Intent(this, WizardActivity::class.java)) })
         }
         root.addView(status)

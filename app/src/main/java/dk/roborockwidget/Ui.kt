@@ -65,7 +65,7 @@ object Ui {
         if (c2 != null) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2)).apply { cornerRadius = radius }
         else GradientDrawable().apply { setColor(c1); cornerRadius = radius }
 
-    fun rounded(bg: Int, radius: Float = 30f): Drawable {
+    fun rounded(bg: Int, radius: Float = if (Theme.isManual) 38f else 30f): Drawable {
         val c2 = if (tonal(bg)) Theme.cur.accent2 else null
         val normal = shape(bg, c2, radius)
         val pressed = shape(darker(bg), c2?.let { darker(it) }, radius).apply { setStroke(6, Theme.text) }
@@ -85,7 +85,9 @@ object Ui {
         }
     }
 
-    fun button(ctx: Context, t: String, bg: Int = YELLOW, h: Int = 190, maxSp: Int = 30): Button = RButton(ctx).apply {
+    fun button(ctx: Context, t: String, bg: Int = YELLOW, h0: Int = 190, maxSp0: Int = 30): Button = RButton(ctx).apply {
+        val h = if (Theme.isManual) (h0 * 0.72f).toInt() else h0
+        val maxSp = if (Theme.isManual) minOf(maxSp0, 24) else maxSp0
         text = Lang.tr(t)
         setBackgroundColor(bg)
         typeface = Theme.typeface()
@@ -93,7 +95,7 @@ object Ui {
         maxLines = if (t.isBlank()) 3 else t.trim().split(Regex("\\s+")).size.coerceIn(1, 3)
         setPadding(28, 12, 28, 12)
         setAutoSizeTextTypeUniformWithConfiguration(16, maxSp, 2, TypedValue.COMPLEX_UNIT_SP)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h).apply { topMargin = 22 }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h).apply { topMargin = if (Theme.isManual) 14 else 22 }
     }
 
     fun input(ctx: Context, hint: String, type: Int): EditText = EditText(ctx).apply {
@@ -111,25 +113,25 @@ object Ui {
     }
 
     fun label(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 22f; setTextColor(if (Theme.isManual && t.startsWith("✔")) 0xFF66BB6A.toInt() else Theme.labelColor); typeface = Theme.typeface(); setPadding(0, 34, 0, 8)
+        text = Lang.tr(t); textSize = if (Theme.isManual) 19f else 22f; setTextColor(if (Theme.isManual && t.startsWith("✔")) 0xFF66BB6A.toInt() else Theme.labelColor); typeface = Theme.typeface(); setPadding(0, 34, 0, 8)
     }
 
     fun title(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 36f; setTextColor(Theme.titleColor); typeface = Theme.typeface()
+        text = Lang.tr(t); textSize = if (Theme.isManual) 32f else 36f; setTextColor(Theme.titleColor); typeface = Theme.typeface()
     }
 
     fun body(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 22f; setTextColor(Theme.text); setPadding(0, 28, 0, 0)
+        text = Lang.tr(t); textSize = if (Theme.isManual) 19f else 22f; setTextColor(Theme.text); setPadding(0, if (Theme.isManual) 18 else 28, 0, 0)
     }
 
     /** Dæmpet hjælpetekst. */
     fun sub(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t); textSize = 20f; setTextColor(alpha(Theme.text, 200)); setPadding(0, 6, 0, 6)
+        text = Lang.tr(t); textSize = if (Theme.isManual) 17f else 20f; setTextColor(alpha(Theme.text, if (Theme.isManual) 170 else 200)); setPadding(0, 6, 0, 6)
     }
 
     /** Lille sektionsoverskrift. */
     fun section(ctx: Context, t: String) = TextView(ctx).apply {
-        text = Lang.tr(t).uppercase(); textSize = 17f; letterSpacing = 0.12f
+        text = Lang.tr(t).uppercase(); textSize = if (Theme.isManual) 16f else 17f; letterSpacing = 0.12f
         setTextColor(if (Theme.isManual) 0xFFFFB74D.toInt() else alpha(Theme.text, 190)); typeface = Theme.typeface(); setPadding(8, 44, 0, 4)
     }
 
@@ -137,10 +139,10 @@ object Ui {
     fun card(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(Theme.panel); cornerRadius = 34f; if (!Theme.isManual) setStroke(3, alpha(Theme.accent, 110))
+            setColor(Theme.panel); cornerRadius = if (Theme.isManual) 40f else 34f; if (!Theme.isManual) setStroke(3, alpha(Theme.accent, 110))
         }
-        setPadding(32, 18, 32, 34)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 26 }
+        if (Theme.isManual) setPadding(34, 10, 34, 26) else setPadding(32, 18, 32, 34)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = if (Theme.isManual) 18 else 26 }
     }
 
     fun pick(act: Activity, title0: String, items0: List<String>, colors: IntArray? = null, onPick: (Int) -> Unit) {
