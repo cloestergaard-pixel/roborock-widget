@@ -44,8 +44,8 @@ class MainActivity : Activity() {
     /** To knapper ved siden af hinanden (manual-udseendet). */
     private fun pairRow(a: Button, b: Button) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        listOf(a, b).forEach { x -> addView(x, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 6; rightMargin = 6; topMargin = 0 }) }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        listOf(a, b).forEach { x -> addView(x, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 6; rightMargin = 6; topMargin = 0 }) }
+        layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun pickSkin(group: Int) {
