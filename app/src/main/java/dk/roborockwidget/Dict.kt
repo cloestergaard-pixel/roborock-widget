@@ -19,7 +19,7 @@ object Dict {
         "Tøm og tør vandtanken og moppen, så den ikke bliver fugtig." to Pair("Empty and dry the water tank and mop so they do not get damp.", "Leeren und trocknen Sie Wassertank und Mopp, damit sie nicht feucht werden."),
         "VAND OG VANDTANK" to Pair("WATER AND WATER TANK", "WASSER UND WASSERTANK"),
         "↻ HENT STATUS NU" to Pair("↻ GET STATUS NOW", "↻ STATUS JETZT ABRUFEN"),
-        "📅 TIDSPLAN (SE OG ÆNDRE)" to Pair("📅 SCHEDULE (VIEW AND CHANGE),
+        "📅 TIDSPLAN (SE OG ÆNDRE)" to Pair("📅 SCHEDULE (VIEW AND CHANGE)", "📅 ZEITPLAN (ANSEHEN UND ÄNDERN)"),
         "📅 TIDSPLAN" to Pair("📅 SCHEDULE", "📅 ZEITPLAN"),
         "Størrelse på statuslinjen" to Pair("Size of the status line", "Größe der Statuszeile"),
         "Meget stor" to Pair("Very large", "Sehr groß"),
