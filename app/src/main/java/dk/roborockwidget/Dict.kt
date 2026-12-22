@@ -607,6 +607,7 @@ object Dict {
         "HØJ KONTRAST (ÆLDRE OG SVAGTSYNEDE)" to Pair("HIGH CONTRAST (ELDERLY AND LOW VISION)", "HOHER KONTRAST (ÄLTERE UND SEHBEHINDERTE)"),
         "Solnedgang" to Pair("Sunset", "Sonnenuntergang"),
         "🎨 STANDARDFARVER PÅ KNAPPERNE" to Pair("🎨 DEFAULT COLORS ON THE BUTTONS", "🎨 STANDARDFARBEN FÜR DIE TASTEN"),
+        "Størrelse på statuslinje: " to Pair("Status line size: ", "Größe der Statuszeile: "),
         "Hav" to Pair("Ocean", "Meer"),
         "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),

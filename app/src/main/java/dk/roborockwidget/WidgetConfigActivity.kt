@@ -300,6 +300,11 @@ class WidgetConfigActivity : Activity() {
                         build()
                     }
                 })
+                add(choice("Størrelse på statuslinje: " + Lang.tr(StatusLine.SIZE_NAMES[p.getInt("statsz", 1).coerceIn(0, 4)]), Theme.neutral) {
+                    Ui.pick(this, "Størrelse på statuslinjen", StatusLine.SIZE_NAMES) { z ->
+                        p.edit().putInt("statsz", z).apply(); StatusLine.refreshWidgets(this); build()
+                    }
+                })
                 add(onOff("LUP", magnify) { magnify = !magnify })
                 add(onOff("TALE TILBAGEMELDING", p.getBoolean("speak", true)) {
                     p.edit().putBoolean("speak", !p.getBoolean("speak", true)).apply()
