@@ -163,6 +163,10 @@ class MainActivity : Activity() {
         look.addView(btn("SPROG / LANGUAGE: " + Lang.name(), Theme.neutral) {
             Ui.pick(this, "Sprog / Language", Lang.names) { i -> Lang.set(this, Lang.codes[i]); recreate() }
         })
+        look.addView(btn("SKÆRMRETNING: " + Lang.tr(Orient.NAMES[Orient.mode(this)]).uppercase(), Theme.neutral) {
+            Ui.pick(this, "Skærmretning", Orient.NAMES) { i -> p.edit().putInt("orient", i).apply(); Orient.apply(this); build() }
+        })
+        look.addView(Ui.sub(this, "Låser appens skærme. Hjemmeskærmen med widgetten styres af telefonen."))
         root.addView(look)
 
         root.addView(Ui.section(this, "Lyd og tale"))
