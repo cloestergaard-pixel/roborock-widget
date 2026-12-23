@@ -16,6 +16,10 @@ object Monitor {
     private fun on(ctx: Context) = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getBoolean("alerts", true)
 
     fun schedule(ctx: Context) {
+        try { scheduleInner(ctx) } catch (t: Throwable) { CrashLog.save(ctx, t) }
+    }
+
+    private fun scheduleInner(ctx: Context) {
         val js = ctx.getSystemService(JobScheduler::class.java)
         val p = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         if (!on(ctx) || Rr.devices(p).isEmpty()) { js.cancel(1); js.cancel(2); return }
@@ -31,6 +35,10 @@ object Monitor {
 
     /** Et ekstra tjek om få minutter, fx efter at rengøringen er startet. */
     fun boost(ctx: Context) {
+        try { boostInner(ctx) } catch (t: Throwable) { CrashLog.save(ctx, t) }
+    }
+
+    private fun boostInner(ctx: Context) {
         if (!on(ctx)) return
         val js = ctx.getSystemService(JobScheduler::class.java)
         js.schedule(
