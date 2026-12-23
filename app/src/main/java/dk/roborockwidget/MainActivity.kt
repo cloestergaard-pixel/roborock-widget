@@ -14,6 +14,13 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         p = getSharedPreferences("cfg", MODE_PRIVATE)
+        // Sikker tilstand: lukkede appen to gange i træk under opstart, nulstilles udseende og skærmretning
+        val tries = p.getInt("boot_try", 0)
+        if (tries >= 2) {
+            p.edit().putInt("theme", 0).putInt("orient", 0).putBoolean("theme_v2", true).apply()
+            try { Theme.idx = 0 } catch (_: Throwable) {}
+        }
+        p.edit().putInt("boot_try", tries + 1).apply()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             Theme.applyBg(this)
@@ -21,7 +28,8 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { Theme.applyBg(this); addView(root) })
         build()
-        Monitor.schedule(this)
+        p.edit().putInt("boot_try", 0).apply()
+        try { Monitor.schedule(this) } catch (t: Throwable) { CrashLog.save(this, t) }
         if (Backup.presetPending(this, p)) {
             android.app.AlertDialog.Builder(this, Theme.dialog)
                 .setTitle(Lang.tr("Færdig opsætning fundet"))
