@@ -70,7 +70,31 @@ class MainActivity : Activity() {
             build()
         }
 
+    /** Opbygger hovedskærmen. Går noget galt, vises fejlen her i stedet for, at appen lukker. */
     private fun build() {
+        try {
+            buildInner()
+        } catch (t: Throwable) {
+            CrashLog.save(this, t)
+            try {
+                root.removeAllViews()
+                root.addView(android.widget.TextView(this).apply {
+                    text = "Der skete en fejl i appen. Tryk DEL FEJL og send teksten.\n\n" + android.util.Log.getStackTraceString(t).take(1500)
+                    textSize = 14f; setTextColor(android.graphics.Color.WHITE); setTextIsSelectable(true)
+                })
+                root.addView(Ui.button(this, "DEL FEJL", Ui.BLUE).apply {
+                    setOnClickListener {
+                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, CrashLog.all(this@MainActivity))
+                        }, "Del fejl"))
+                    }
+                })
+                root.addView(Ui.button(this, "PRØV IGEN", Theme.neutral).apply { setOnClickListener { build() } })
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun buildInner() {
         root.removeAllViews()
         Theme.applyBg(root)
         root.addView(Ui.title(this, "Roborock"))
