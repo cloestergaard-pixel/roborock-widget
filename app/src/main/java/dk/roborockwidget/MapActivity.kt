@@ -258,7 +258,7 @@ class MapActivity : Activity() {
     }
 
     private fun moreMenu() {
-        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN", "KNAPPER PÅ KORTET")
+        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN OVER RENGØRING", "KNAPPER PÅ KORTET")
         Ui.pick(this, "Flere valg", items) { w ->
             when (w) {
                 0 -> nameDialog()

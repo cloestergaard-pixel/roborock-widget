@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         root.addView(Ui.section(this, "Log"))
         val lg = Ui.card(this)
         lg.addView(onOff("LOG OVER RENGØRING OG HÆNDELSER", "log_on", true))
-        lg.addView(btn("📋 SE LOGGEN", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) })
+        lg.addView(btn("📋 SE LOGGEN OVER RENGØRING", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) })
         root.addView(lg)
 
         root.addView(Ui.section(this, "Avanceret"))
@@ -204,6 +204,15 @@ class MainActivity : Activity() {
         adv.addView(Ui.sub(this, "Giver grupper, farver, overskrifter, flere funktioner og meget mere, når du indstiller en widget."))
         adv.addView(btn("🎤 TALESTYRING", if (Theme.isManual) Ui.PURPLE else Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
         root.addView(adv)
+
+        root.addView(Ui.section(this, "Fejllog (app-fejl)"))
+        val el = Ui.card(this)
+        el.addView(Ui.sub(this, "Til fejlfinding, hvis appen lukker eller opfører sig forkert. Det er ikke loggen over rengøring."))
+        val nErr = CrashLog.count(this)
+        el.addView(btn("🐞 SE FEJLLOGGEN" + (if (nErr > 0) " ($nErr)" else ""), if (nErr > 0) Ui.ORANGE else Theme.neutral) {
+            startActivity(Intent(this, ErrorLogActivity::class.java))
+        })
+        root.addView(el)
 
         root.addView(Ui.section(this, "Lås opsætningen"))
         val lk = Ui.card(this)
