@@ -154,6 +154,7 @@ class MainActivity : Activity() {
             status.addView(btn("OPSÆTNINGSGUIDE (TRIN FOR TRIN)", Theme.neutral) { startActivity(Intent(this, WizardActivity::class.java)) })
         }
         root.addView(status)
+        addShortcuts()
 
         val how = Ui.card(this)
         how.addView(Ui.label(this, "Tilføj widget").apply { setPadding(0, 22, 0, 4) })
@@ -241,13 +242,7 @@ class MainActivity : Activity() {
         root.addView(Ui.section(this, "Lås opsætningen"))
         val lk = Ui.card(this)
         lk.addView(Ui.sub(this, "Når opsætningen er låst, kan indstillinger og widgets ikke ændres ved en fejl. Kort, tidsplan og knapperne virker som normalt. Du kan låse op igen med en knap."))
-        lk.addView(btn("🔒 LÅS OPSÆTNINGEN", Ui.RED) {
-            android.app.AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vil du låse opsætningen?"))
-                .setPositiveButton(Lang.tr("JA, LÅS")) { _, _ ->
-                    p.edit().putBoolean("locked", true).apply()
-                    Toast.makeText(this, Lang.tr("Opsætningen er låst"), Toast.LENGTH_LONG).show(); build()
-                }.setNegativeButton(Lang.tr("ANNULLER"), null).show()
-        })
+        lk.addView(btn("🔒 LÅS OPSÆTNINGEN", Ui.RED) { lockDialog() })
         root.addView(lk)
 
         root.addView(Ui.section(this, "Overfør opsætning til en anden telefon"))
@@ -281,6 +276,25 @@ class MainActivity : Activity() {
                 .setPositiveButton(Lang.tr("JA, LÅS OP")) { _, _ -> p.edit().putBoolean("locked", false).apply(); build() }
                 .setNegativeButton(Lang.tr("ANNULLER"), null).show()
         })
+    }
+
+    private fun lockDialog() {
+        android.app.AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Vil du låse opsætningen?"))
+            .setPositiveButton(Lang.tr("JA, LÅS")) { _, _ ->
+                p.edit().putBoolean("locked", true).apply()
+                Toast.makeText(this, Lang.tr("Opsætningen er låst"), Toast.LENGTH_LONG).show(); build()
+            }.setNegativeButton(Lang.tr("ANNULLER"), null).show()
+    }
+
+    private fun addShortcuts() {
+        val c = Ui.card(this)
+        c.addView(Ui.label(this, "Genveje").apply { setPadding(0, 22, 0, 4) })
+        val nErr = CrashLog.count(this)
+        val log = btn("📋 LOG OVER RENGØRING", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) }
+        val err = btn("🐞 FEJLLOG" + (if (nErr > 0) " ($nErr)" else ""), if (nErr > 0) Ui.ORANGE else Theme.neutral) { startActivity(Intent(this, ErrorLogActivity::class.java)) }
+        c.addView(pairRow(log, err).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = 14 })
+        c.addView(btn("🔒 LÅS OPSÆTNINGEN", Ui.RED) { lockDialog() })
+        root.addView(c)
     }
 
     private fun addGettingStarted(loggedIn: Boolean) {
