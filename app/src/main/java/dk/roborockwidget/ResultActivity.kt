@@ -87,8 +87,8 @@ class ResultActivity : Activity() {
     private fun announce(text: String) { panel.announceForAccessibility(Lang.tr(text)) }
 
     private fun say(text0: String, flush: Boolean) {
-        val text = Lang.tr(text0)
-        if (!p.getBoolean("speak", true)) return
+        val text = Alerts.clean(Lang.tr(text0))
+        if (text.isEmpty() || !p.getBoolean("speak", true)) return
         try {
             val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
             if (am.isTouchExplorationEnabled) return

@@ -63,7 +63,14 @@ object Alerts {
     private var quickPending: String? = null
 
     /** Hurtig tale uden at vente: bruger én delt tale-motor og blokerer aldrig. */
-    fun speakQuick(ctx: Context, text: String) {
+    private val NOT_SPOKEN = Regex("[^\\p{L}\\p{N}\\p{P}\\s]")
+
+    /** Fjerner ikoner og symboler, så talen ikke læser dem op (fx "verdenskort"). */
+    fun clean(s: String): String = s.replace(NOT_SPOKEN, " ").replace(Regex("\\s+"), " ").trim()
+
+    fun speakQuick(ctx: Context, text0: String) {
+        val text = clean(text0)
+        if (text.isEmpty()) return
         try {
             val app = ctx.applicationContext
             val am = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
@@ -106,7 +113,7 @@ object Alerts {
                         @Deprecated("Deprecated in Java")
                         override fun onError(id: String?) { latch.countDown() }
                     })
-                    t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alert")
+                    t.speak(clean(text), TextToSpeech.QUEUE_FLUSH, null, "alert")
                 } else latch.countDown()
             }
             latch.await(timeoutSec, TimeUnit.SECONDS)
