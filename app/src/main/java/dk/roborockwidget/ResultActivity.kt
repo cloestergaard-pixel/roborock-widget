@@ -175,6 +175,9 @@ class ResultActivity : Activity() {
             text = fit.text
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fit.sp)
             maxLines = 8
+            (layoutParams as? android.widget.LinearLayout.LayoutParams)?.height = h
+            // Når knappen er tegnet, tjekkes den rigtige bredde og højde, så ord aldrig deles midt i
+            post { shrinkToFit(this) }
             setOnClickListener {
                 // Ignorér et hurtigt dobbelttryk, så man ikke starter ved et uheld
                 if (System.currentTimeMillis() - shownAt < 700) return@setOnClickListener
@@ -189,6 +192,27 @@ class ResultActivity : Activity() {
         val t = Phrases.confirm(slot)
         announce(t)
         say(t, true)
+    }
+
+    /** Gør teksten mindre, indtil hver linje står på én linje, og hele teksten er inden for knappen. */
+    private fun shrinkToFit(b: android.widget.Button) {
+        try {
+            val availW = (b.width - b.paddingLeft - b.paddingRight).toFloat() * 0.96f
+            val availH = (b.height - b.paddingTop - b.paddingBottom).toFloat() * 0.96f
+            if (availW <= 0f || availH <= 0f) return
+            val lines = b.text.toString().split("\n")
+            val paint = android.graphics.Paint(b.paint)
+            var sz = b.textSize
+            fun tooBig(): Boolean {
+                paint.textSize = sz
+                val fm = paint.fontMetrics
+                val lh = fm.descent - fm.ascent + fm.leading
+                return lines.any { paint.measureText(it) > availW } || lines.size * lh > availH
+            }
+            var n = 0
+            while (sz > 24f && tooBig() && n++ < 60) sz *= 0.94f
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sz)
+        } catch (t: Throwable) { CrashLog.save(this, t) }
     }
 
     // ---------- udfør ----------
