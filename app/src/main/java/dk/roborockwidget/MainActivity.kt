@@ -108,15 +108,6 @@ class MainActivity : Activity() {
         root.addView(Ui.title(this, "Roborock"))
         root.addView(Ui.sub(this, "Styr din støvsuger med store, tydelige knapper"))
 
-        val crash = CrashLog.last(this)
-        if (crash.isNotBlank()) {
-            val cc = Ui.card(this)
-            cc.addView(Ui.label(this, "⚠ Sidste fejl (send til udvikler)").apply { setPadding(0, 22, 0, 4) })
-            cc.addView(android.widget.TextView(this).apply { text = crash; textSize = 12f; setTextIsSelectable(true); setTextColor(android.graphics.Color.BLACK) })
-            cc.addView(btn("RYD FEJL", Theme.neutral) { CrashLog.clear(this); build() })
-            root.addView(cc)
-        }
-
         if (Backup.locked(p)) { buildLocked(); return }
 
         val devs = Rr.devices(p)
@@ -238,15 +229,6 @@ class MainActivity : Activity() {
         adv.addView(btn("🎤 TALESTYRING", if (Theme.isManual) Ui.PURPLE else Theme.neutral) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) })
         root.addView(adv)
 
-        root.addView(Ui.section(this, "Fejllog (app-fejl)"))
-        val el = Ui.card(this)
-        el.addView(Ui.sub(this, "Til fejlfinding, hvis appen lukker eller opfører sig forkert. Det er ikke loggen over rengøring."))
-        val nErr = CrashLog.count(this)
-        el.addView(btn("🐞 SE FEJLLOGGEN" + (if (nErr > 0) " ($nErr)" else ""), if (nErr > 0) Ui.ORANGE else Theme.neutral) {
-            startActivity(Intent(this, ErrorLogActivity::class.java))
-        })
-        root.addView(el)
-
         root.addView(Ui.section(this, "Lås opsætningen"))
         val lk = Ui.card(this)
         lk.addView(Ui.sub(this, "Når opsætningen er låst, kan indstillinger og widgets ikke ændres ved en fejl. Kort, tidsplan og knapperne virker som normalt. Du kan låse op igen med en knap."))
@@ -262,6 +244,15 @@ class MainActivity : Activity() {
         root.addView(tr)
 
         root.addView(btn("❓ HJÆLP", Theme.neutral) { startActivity(Intent(this, HelpActivity::class.java)) })
+
+        root.addView(Ui.section(this, "Fejllog (app-fejl)"))
+        val el = Ui.card(this)
+        el.addView(Ui.sub(this, "Til fejlfinding, hvis appen lukker eller opfører sig forkert. Det er ikke loggen over rengøring."))
+        val nErr = CrashLog.count(this)
+        el.addView(btn("🐞 SE FEJLLOGGEN" + (if (nErr > 0) " ($nErr)" else ""), if (nErr > 0) Ui.ORANGE else Theme.neutral) {
+            startActivity(Intent(this, ErrorLogActivity::class.java))
+        })
+        root.addView(el)
     }
 
     /** Låst telefon: kun det nødvendige, store knapper og ingen indstillinger. */
@@ -297,11 +288,9 @@ class MainActivity : Activity() {
     private fun addShortcuts() {
         val c = Ui.card(this)
         c.addView(Ui.label(this, "Genveje").apply { setPadding(0, 22, 0, 4) })
-        val nErr = CrashLog.count(this)
-        val log = btn("📋 LOG OVER RENGØRING", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) }
-        val err = btn("🐞 FEJLLOG" + (if (nErr > 0) " ($nErr)" else ""), if (nErr > 0) Ui.ORANGE else Theme.neutral) { startActivity(Intent(this, ErrorLogActivity::class.java)) }
-        c.addView(pairRow(log, err).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = 14 })
-        c.addView(btn("🔒 LÅS OPSÆTNINGEN", Ui.RED) { lockDialog() })
+        val log = btn("📋 RENGØRINGSLOG", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) }
+        val lock = btn("🔒 LÅS", Ui.RED) { lockDialog() }
+        c.addView(pairRow(log, lock).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = 14 })
         root.addView(c)
     }
 

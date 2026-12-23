@@ -651,6 +651,8 @@ object Dict {
         "Genveje" to Pair("Shortcuts", "Schnellzugriff"),
         "📋 LOG OVER RENGØRING" to Pair("📋 CLEANING LOG", "📋 REINIGUNGSPROTOKOLL"),
         "🐞 FEJLLOG" to Pair("🐞 ERROR LOG", "🐞 FEHLERPROTOKOLL"),
+        "📋 RENGØRINGSLOG" to Pair("📋 CLEANING LOG", "📋 REINIGUNGSPROTOKOLL"),
+        "🔒 LÅS" to Pair("🔒 LOCK", "🔒 SPERREN"),
         "Hav" to Pair("Ocean", "Meer"),
         "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),
