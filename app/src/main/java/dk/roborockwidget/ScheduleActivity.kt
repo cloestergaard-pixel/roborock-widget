@@ -46,7 +46,7 @@ class ScheduleActivity : Activity() {
         Thread {
             var err: String? = null
             val l = try { Rr.getTimers(p, duid) } catch (e: Exception) { err = e.message; emptyList() }
-            if (err == null) p.edit().putString("plan_$duid", "${l.count { it.on }},${l.size}").apply()
+            if (err == null) p.edit().putString("plan_$duid", "${l.count { it.on }},${l.size}").putString("plancron_$duid", l.filter { it.on }.joinToString("|") { it.cron }).apply()
             runOnUiThread { busy = false; plans = l; show(err) }
         }.start()
     }

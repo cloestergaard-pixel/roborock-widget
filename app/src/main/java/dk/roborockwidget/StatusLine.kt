@@ -27,7 +27,11 @@ object StatusLine {
         val s = p.getString("plan_$duid", null)?.split(",") ?: return null
         val on = s.getOrNull(0)?.toIntOrNull() ?: return null
         val tot = s.getOrNull(1)?.toIntOrNull() ?: 0
-        return when { tot == 0 -> Lang.tr("Ingen tidsplan"); on > 0 -> "⏰ " + Lang.tr("Plan: TIL"); else -> "⏰ " + Lang.tr("Plan: FRA") }
+        if (tot == 0) return Lang.tr("Ingen tidsplan")
+        if (on == 0) return "⏰ " + Lang.tr("Plan: FRA")
+        val crons = (p.getString("plancron_$duid", "") ?: "").split("|").filter { it.isNotBlank() }
+        val next = Rr.nextRun(crons)
+        return "⏰ " + Lang.tr("Plan: TIL") + (if (next != null) " · " + Lang.tr("næste") + " " + Rr.nextRunText(next) else "")
     }
 
     /** Advarsler: vand, vandtank, fejl. */

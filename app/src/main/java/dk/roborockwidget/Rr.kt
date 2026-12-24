@@ -745,6 +745,62 @@ object Rr {
         return out
     }
 
+    private fun cronField(f: String, min: Int, max: Int): Set<Int>? {
+        val out = HashSet<Int>()
+        for (part in f.split(",")) {
+            if (part == "*") { for (i in min..max) out.add(i); continue }
+            val r = part.split("-")
+            if (r.size == 2) {
+                val a = r[0].toIntOrNull() ?: return null
+                val b = r[1].toIntOrNull() ?: return null
+                for (i in a..b) out.add(i)
+            } else out.add(part.toIntOrNull() ?: return null)
+        }
+        return out
+    }
+
+    /** Tidspunkt for næste kørsel (millisekunder) ud fra aktive tidsplaner, eller null. */
+    fun nextRun(crons: List<String>, now: Long = System.currentTimeMillis()): Long? {
+        var best: Long? = null
+        for (c in crons) {
+            val f = c.trim().split(Regex("\\s+"))
+            if (f.size < 5) continue
+            val mins = cronField(f[0], 0, 59) ?: continue
+            val hours = cronField(f[1], 0, 23) ?: continue
+            val dows = (cronField(f[4], 0, 7) ?: continue).map { it % 7 }.toSet()
+            for (off in 0..7) {
+                val day = java.util.Calendar.getInstance().apply { timeInMillis = now; add(java.util.Calendar.DAY_OF_YEAR, off) }
+                if ((day.get(java.util.Calendar.DAY_OF_WEEK) - 1) !in dows) continue
+                for (h in hours.sorted()) for (m in mins.sorted()) {
+                    val t = (day.clone() as java.util.Calendar).apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, m)
+                        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    if (t > now && (best == null || t < best!!)) best = t
+                }
+            }
+        }
+        return best
+    }
+
+    /** Fx "i dag 17:00", "i morgen 09:00" eller "lør 11:30". */
+    fun nextRunText(t: Long, now: Long = System.currentTimeMillis()): String {
+        val a = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val b = java.util.Calendar.getInstance().apply { timeInMillis = t }
+        val hm = String.format("%02d:%02d", b.get(java.util.Calendar.HOUR_OF_DAY), b.get(java.util.Calendar.MINUTE))
+        val dayDiff = ((b.get(java.util.Calendar.YEAR) - a.get(java.util.Calendar.YEAR)) * 366 + b.get(java.util.Calendar.DAY_OF_YEAR) - a.get(java.util.Calendar.DAY_OF_YEAR))
+        val names = when (Lang.code) {
+            "en" -> listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+            "de" -> listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
+            else -> listOf("søn", "man", "tirs", "ons", "tors", "fre", "lør")
+        }
+        return when {
+            dayDiff <= 0 -> Lang.tr("i dag") + " " + hm
+            dayDiff == 1 -> Lang.tr("i morgen") + " " + hm
+            else -> names[b.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " " + hm
+        }
+    }
+
     fun cronText(cron: String): String {
         val f = cron.trim().split(Regex("\\s+"))
         if (f.size < 5) return cron
@@ -790,7 +846,8 @@ object Rr {
     fun refreshPlanSummary(p: SharedPreferences, duid: String) {
         try {
             val l = getTimers(p, duid)
-            p.edit().putString("plan_$duid", "${l.count { it.on }},${l.size}").apply()
+            p.edit().putString("plan_$duid", "${l.count { it.on }},${l.size}")
+                .putString("plancron_$duid", l.filter { it.on }.joinToString("|") { it.cron }).apply()
         } catch (_: Exception) {}
     }
 
