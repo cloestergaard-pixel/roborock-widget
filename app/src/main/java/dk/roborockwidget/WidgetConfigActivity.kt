@@ -215,7 +215,7 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun openApp() = choice("ÅBN APPEN (LOG IND / OPDATÉR RUM)", Theme.neutral) {
-        startActivity(Intent(this, MainActivity::class.java))
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
     private fun add(v: android.view.View) { cur.addView(v) }

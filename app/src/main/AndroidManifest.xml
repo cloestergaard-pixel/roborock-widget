@@ -24,7 +24,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".WidgetConfigActivity" android:exported="true">
+        <activity android:name=".WidgetConfigActivity" android:exported="true" android:taskAffinity="dk.roborockwidget.widgetconfig" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
