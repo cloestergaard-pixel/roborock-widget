@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+// Versionsnummer = nummeret på udgivelsen (tælles op af GitHub ved hver bygning)
+val appVer: Int = (project.findProperty("appVersion") as String?)?.toIntOrNull() ?: 79
+
 android {
     namespace = "dk.roborockwidget"
     compileSdk = 34
@@ -9,8 +12,8 @@ android {
         applicationId = "dk.roborockwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 70
-        versionName = "12.8"
+        versionCode = appVer
+        versionName = "$appVer"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

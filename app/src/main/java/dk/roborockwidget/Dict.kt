@@ -663,6 +663,7 @@ object Dict {
         "Tidsplaner slået til" to Pair("Schedules switched on", "Zeitpläne eingeschaltet"),
         "Tidsplaner slået fra" to Pair("Schedules switched off", "Zeitpläne ausgeschaltet"),
         "Version" to Pair("Version", "Version"),
+        "📜 NYHEDER (VERSIONSHISTORIK)" to Pair("📜 WHAT'S NEW (VERSION HISTORY)", "📜 NEUIGKEITEN (VERSIONSVERLAUF)"),
         "Hav" to Pair("Ocean", "Meer"),
         "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),
