@@ -248,6 +248,8 @@ class MainActivity : Activity() {
             startActivity(Intent(this, ErrorLogActivity::class.java))
         })
         root.addView(el)
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
+        root.addView(Ui.sub(this, Lang.tr("Version") + " " + ver))
     }
 
     /** Låst telefon: kun det nødvendige, store knapper og ingen indstillinger. */
