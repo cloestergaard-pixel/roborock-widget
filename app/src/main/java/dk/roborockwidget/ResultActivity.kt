@@ -235,7 +235,7 @@ class ResultActivity : Activity() {
         title.text = Lang.tr(slot.label)
         val phrase = slot.say.ifBlank { Phrases.spoken(slot) }
         msg.text = Lang.tr("$phrase...")
-        if (!slot.value.startsWith("timers_")) {
+        if (!(slot.value.startsWith("timers_") || slot.value.startsWith("cycle_") || slot.value == "get_status")) {
             announce(phrase)
             say(phrase, true)
         }
@@ -252,8 +252,9 @@ class ResultActivity : Activity() {
                 frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
                 msg.text = Lang.tr(res)
                 announce(slot.label + ". " + res)
-                if (bad || slot.value == "get_status" || slot.value.startsWith("timers_")) say(res, false)
-                else if (slot.value.startsWith("cycle_")) say(res.replace(Regex("[■□]"), "").replace(": \n", ", ").replace("\n", ", "), false)
+                if (slot.value == "timers_on" || slot.value == "timers_off" || slot.value == "timers_toggle") say(if (bad) res else res.lines().first(), true)
+                else if (bad || slot.value == "get_status" || slot.value.startsWith("timers_")) say(res, true)
+                else if (slot.value.startsWith("cycle_")) say(res.replace(Regex("[■□]"), "").replace(": \n", ", ").replace("\n", ", "), true)
                 scheduleClose(if (bad) 9000 else 6000)
             }
         }.start()

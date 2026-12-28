@@ -884,7 +884,7 @@ object Rr {
         val ok = r.all { it != null }
         if (ok) savePlan(p, duid, if (target) list.size else 0, list.size, if (target) list.map { it.cron } else emptyList())
         else refreshPlanSummary(p, duid)
-        return (if (target) "Tidsplan slået til" else "Tidsplan slået fra") + "\n" + list.size + (if (list.size == 1) " plan" else " planer") +
+        return (if (target) "Tidsplaner slået til" else "Tidsplaner slået fra") + "\n" + list.size + (if (list.size == 1) " plan" else " planer") +
             if (ok) "" else "\n(intet svar fra støvsugeren)"
     }
 }

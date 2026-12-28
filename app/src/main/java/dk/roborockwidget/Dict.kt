@@ -660,6 +660,8 @@ object Dict {
         "Tilføjet" to Pair("Added", "Hinzugefügt"),
         "Fjernet" to Pair("Removed", "Entfernt"),
         "Ingen ændringer" to Pair("No changes", "Keine Änderungen"),
+        "Tidsplaner slået til" to Pair("Schedules switched on", "Zeitpläne eingeschaltet"),
+        "Tidsplaner slået fra" to Pair("Schedules switched off", "Zeitpläne ausgeschaltet"),
         "Hav" to Pair("Ocean", "Meer"),
         "Manual (mørkeblå)" to Pair("Manual (dark blue)", "Handbuch (dunkelblau)"),
         "Skov" to Pair("Forest", "Wald"),
