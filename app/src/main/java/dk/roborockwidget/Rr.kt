@@ -629,6 +629,12 @@ object Rr {
         exchangeSteps(p, duid, listOf(Pair(method, params)), waitSec)[0]
 
     /** Send en kommando (fx app_start eller set_custom_mode|[103]) til støvsugeren via Roborocks sky. */
+    /** Navnet på støvsugeren, men kun hvis der er flere (bruges i loggen). */
+    fun devName(p: SharedPreferences, duid: String): String? {
+        val l = devices(p)
+        return if (l.size > 1) l.firstOrNull { it.duid == duid }?.name else null
+    }
+
     fun command(p: SharedPreferences, duid: String, spec: String): String {
         if (spec.startsWith("timers_")) return timersAction(p, duid, spec.removePrefix("timers_"))
         if (spec == "cycle_fan") return cycle(p, duid, true)
@@ -638,7 +644,7 @@ object Rr {
         val r = exchange(p, duid, method, params, 5)
         if (r != null) {
             val nm = mapOf("app_start" to "Start", "app_pause" to "Pause", "app_stop" to "Stop", "app_charge" to "Sendt hjem", "find_me" to "Find støvsuger")[method]
-            if (nm != null) EventLog.add(p, "📱", "Sendt fra telefonen: $nm")
+            if (nm != null) EventLog.add(p, "📱", "Sendt fra telefonen: $nm", devName(p, duid))
         }
         return if (r != null) describe(method, r) else "Sendt (intet svar)"
     }
@@ -704,7 +710,7 @@ object Rr {
         steps.add(Pair("app_segment_clean", segmentParams(ids, times)))
         val r = exchangeSteps(p, duid, steps, 5)
         val last = r.last() ?: return "Sendt (intet svar)"
-        EventLog.add(p, "📱", "Rumrengøring startet fra telefonen: " + EventLog.segNames(p, duid, ids) + (if (times > 1) " ($times gange)" else ""))
+        EventLog.add(p, "📱", "Rumrengøring startet fra telefonen: " + EventLog.segNames(p, duid, ids) + (if (times > 1) " ($times gange)" else ""), devName(p, duid))
         return describe("app_segment_clean", last)
     }
 
