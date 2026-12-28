@@ -235,8 +235,10 @@ class ResultActivity : Activity() {
         title.text = Lang.tr(slot.label)
         val phrase = slot.say.ifBlank { Phrases.spoken(slot) }
         msg.text = Lang.tr("$phrase...")
-        announce(phrase)
-        say(phrase, true)
+        if (!slot.value.startsWith("timers_")) {
+            announce(phrase)
+            say(phrase, true)
+        }
         Thread {
             val res = try {
                 if (slot.kind == "scene") Rr.runScene(p, slot.value.toLong()) else Rr.command(p, duid, slot.value)
@@ -246,6 +248,7 @@ class ResultActivity : Activity() {
                 state = St.RESULT
                 val bad = res.startsWith("Fejl") || res.startsWith("Åbn appen") || res.startsWith("Log ind")
                 if (!bad) Monitor.boost(applicationContext)
+                if (!bad && slot.value.startsWith("timers_")) StatusLine.refreshWidgets(applicationContext)
                 frame.setStroke(10, if (bad) Ui.RED else Ui.GREEN)
                 msg.text = Lang.tr(res)
                 announce(slot.label + ". " + res)

@@ -857,6 +857,10 @@ object Rr {
         return true
     }
 
+    fun savePlan(p: SharedPreferences, duid: String, on: Int, total: Int, onCrons: List<String>) {
+        p.edit().putString("plan_$duid", "$on,$total").putString("plancron_$duid", onCrons.joinToString("|")).apply()
+    }
+
     /** Gemmer hvor mange tidsplaner der er slået til, til statuslinjen. */
     fun refreshPlanSummary(p: SharedPreferences, duid: String) {
         try {
@@ -871,12 +875,15 @@ object Rr {
         val list = getTimers(p, duid)
         if (list.isEmpty()) return "Ingen tidsplaner fundet"
         if (mode == "list") {
+            savePlan(p, duid, list.count { it.on }, list.size, list.filter { it.on }.map { it.cron })
             return "Tidsplaner\n" + list.joinToString("\n") { (if (it.on) "● " else "○ ") + cronText(it.cron) }
         }
         val target = when (mode) { "on" -> true; "off" -> false; else -> !list.any { it.on } }
         val st = if (target) "on" else "off"
         val r = exchangeSteps(p, duid, list.map { Pair("upd_timer", JSONArray().put(it.id).put(st)) }, 5)
         val ok = r.all { it != null }
+        if (ok) savePlan(p, duid, if (target) list.size else 0, list.size, if (target) list.map { it.cron } else emptyList())
+        else refreshPlanSummary(p, duid)
         return (if (target) "Tidsplan slået til" else "Tidsplan slået fra") + "\n" + list.size + (if (list.size == 1) " plan" else " planer") +
             if (ok) "" else "\n(intet svar fra støvsugeren)"
     }
