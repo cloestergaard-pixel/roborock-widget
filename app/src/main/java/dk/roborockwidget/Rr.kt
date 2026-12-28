@@ -307,6 +307,21 @@ object Rr {
         return names.joinToString(", ") + " ($total rumnavne hentet)"
     }
 
+    /** Henter listen over støvsugere igen og fortæller, hvad der er tilføjet eller fjernet. */
+    fun refreshDevicesReport(p: SharedPreferences): String {
+        val before = devices(p).associate { it.duid to it.name }
+        refreshHome(p)
+        val after = devices(p).associate { it.duid to it.name }
+        val added = after.filterKeys { it !in before }.values
+        val removed = before.filterKeys { it !in after }.values
+        val sb = StringBuilder()
+        if (added.isNotEmpty()) sb.append(Lang.tr("Tilføjet")).append(": ").append(added.joinToString(", ")).append("\n")
+        if (removed.isNotEmpty()) sb.append(Lang.tr("Fjernet")).append(": ").append(removed.joinToString(", ")).append("\n")
+        if (added.isEmpty() && removed.isEmpty()) sb.append(Lang.tr("Ingen ændringer")).append("\n")
+        sb.append(Lang.tr("Støvsugere") + ": " + (if (after.isEmpty()) "-" else after.values.joinToString(", ")))
+        return sb.toString()
+    }
+
     class Dev(val duid: String, val name: String, val localKey: String, val shared: Boolean = false)
 
     fun devices(p: SharedPreferences): List<Dev> {

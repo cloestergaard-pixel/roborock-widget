@@ -119,6 +119,7 @@ class MainActivity : Activity() {
         } else {
             status.addView(Ui.label(this, "✔ Klar").apply { setPadding(0, 22, 0, 4) })
             status.addView(Ui.body(this, "Støvsugere: " + devs.joinToString(", ") { it.name }).apply { setPadding(0, 0, 0, 0) })
+            status.addView(btn("🔄 OPDATÉR LISTEN OVER STØVSUGERE", Theme.neutral) { refreshDevices() })
             val sline = StatusLine.text(p, devs.first().duid)
             if (sline != null) status.addView(Ui.body(this, "📋 $sline").apply { setPadding(0, 16, 0, 0) })
             StatusLine.warnings(p, devs.first().duid).forEach { status.addView(Ui.body(this, it).apply { setPadding(0, 6, 0, 0); setTextColor(0xFFFF5252.toInt()) }) }
@@ -170,13 +171,7 @@ class MainActivity : Activity() {
         root.addView(Ui.section(this, "Konto"))
         val acc = Ui.card(this)
         acc.addView(btn("LOG IND / SKIFT KONTO") { startActivity(Intent(this, WizardActivity::class.java).putExtra("step", 1).putExtra("relogin", true)) })
-        acc.addView(btn("OPDATÉR STØVSUGERE OG RUM", Theme.neutral) {
-            note = Lang.tr("Henter..."); build()
-            Thread {
-                val m = try { Lang.tr("Opdateret") + ": " + Rr.refreshHome(p) } catch (ex: Exception) { Lang.tr("Fejl") + ": " + Lang.tr(ex.message ?: "ukendt") }
-                runOnUiThread { note = m; build() }
-            }.start()
-        })
+        acc.addView(btn("OPDATÉR STØVSUGERE OG RUM", Theme.neutral) { refreshDevices() })
         root.addView(acc)
 
         root.addView(Ui.section(this, "Udseende og sprog"))
@@ -275,6 +270,14 @@ class MainActivity : Activity() {
                 .setPositiveButton(Lang.tr("JA, LÅS OP")) { _, _ -> p.edit().putBoolean("locked", false).apply(); build() }
                 .setNegativeButton(Lang.tr("ANNULLER"), null).show()
         })
+    }
+
+    private fun refreshDevices() {
+        note = Lang.tr("Henter..."); build()
+        Thread {
+            val m = try { Rr.refreshDevicesReport(p) } catch (ex: Exception) { Lang.tr("Fejl") + ": " + Lang.tr(ex.message ?: "ukendt") }
+            runOnUiThread { note = m; build() }
+        }.start()
     }
 
     private fun lockDialog() {

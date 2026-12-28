@@ -199,6 +199,21 @@ class WidgetConfigActivity : Activity() {
             }
         }
 
+    private fun refreshDevices() {
+        Toast.makeText(this, Lang.tr("Henter..."), Toast.LENGTH_SHORT).show()
+        Thread {
+            val m = try { Rr.refreshDevicesReport(p) } catch (ex: Exception) { Lang.tr("Fejl") + ": " + Lang.tr(ex.message ?: "ukendt") }
+            runOnUiThread {
+                val fresh = Rr.devices(p)
+                Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+                if (fresh.isEmpty()) { finish(); return@runOnUiThread }
+                devs = fresh
+                devIdx = devIdx.coerceIn(0, devs.size - 1)
+                build()
+            }
+        }.start()
+    }
+
     private fun openApp() = choice("ÅBN APPEN (LOG IND / OPDATÉR RUM)", Theme.neutral) {
         startActivity(Intent(this, MainActivity::class.java))
     }
@@ -269,6 +284,7 @@ class WidgetConfigActivity : Activity() {
                     }
                 }
             })
+            add(choice("🔄 OPDATÉR LISTEN OVER STØVSUGERE", Theme.neutral) { refreshDevices() })
             if (devs.size > 1) add(Ui.sub(this, "Knapper og rum gemmes for hver støvsuger for sig."))
         }
 
