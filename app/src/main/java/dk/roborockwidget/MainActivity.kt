@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         })
         root.addView(el)
         root.addView(btn("📜 NYHEDER (VERSIONSHISTORIK)", Theme.neutral) { startActivity(Intent(this, ChangelogActivity::class.java)) })
-        root.addView(Ui.sub(this, Lang.tr("Version") + " " + Version.number(this)))
+        root.addView(Ui.sub(this, Lang.tr("Version") + " " + Version.name(this)))
     }
 
     /** Låst telefon: kun det nødvendige, store knapper og ingen indstillinger. */

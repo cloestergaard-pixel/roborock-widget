@@ -1,179 +1,64 @@
-# Versionshistorik. Nyeste øverst. Versionsnummeret er det samme som nummeret på udgivelsen (v79 = Version 79).
+# Versionshistorik. Nyeste øverst.
+# Versionsnummer: Hoved.Under-ddmmåå (fx 10.03-281226). Hoved stiger ved store nyheder, Under ved mindre rettelser. Datoen sættes af sig selv ved bygning.
 # Format: "## nummer | dato | overskrift", derefter en linje pr. punkt, der starter med "- ".
-## 79 | 2026-12-28 | Versionsnummer og nyheder
-- Nyt versionsnummer: nummeret tælles op af sig selv ved hver ny udgave og står nederst på hovedskærmen.
-- Ny knap "Nyheder" med en liste over alle udgaver og hvad der er ændret.
-## 78 | 2026-12-28 | Versionsnummer vist i appen
-- Versionsnummeret står nederst på hovedskærmen.
-## 77 | 2026-12-28 | Loggen viser hvilken støvsuger
-- Kommandoer fra telefonen skriver nu støvsugerens navn i rengøringsloggen, når du har flere støvsugere.
-## 76 | 2026-12-28 | Tale kun én gang
-- Tidsplaner til/fra siger kun "Tidsplaner slået til" eller "Tidsplaner slået fra".
-- Skift af sugestyrke, skift af vandmængde og "hent status" siger kun resultatet, ikke først hvad de er i gang med.
-## 75 | 2026-12-28 | Status opdateres med det samme
-- Når du slår tidsplaner til eller fra, opdateres statuslinjen på widgetten med det samme.
-- Rettet: beskeden blev sagt to gange.
-## 74 | 2026-12-28 | App og widget-indstillinger holdt adskilt
+## 10.03 | 2026-12-28 | Nyt versionsnummer
+- Versionen skrives nu som Hoved.Under-dato, fx 10.03-281226.
+- Versionsnummeret står nederst på hovedskærmen og i nyhedslisten.
+- Den gamle liste er samlet under de nye versionsnumre.
+## 10.02 | 2026-12-28 | Version og nyheder i appen
+- Versionsnummeret vises nederst på hovedskærmen.
+- Ny knap "Nyheder" med versionshistorikken.
+## 10.01 | 2026-12-28 | Tidsplan, tale og log
+- Statuslinjen opdateres med det samme, når du slår tidsplaner til eller fra.
+- Tale kun én gang: "Tidsplaner slået til/fra". Skift af sugestyrke, skift af vandmængde og "hent status" siger kun resultatet.
+- Rengøringsloggen viser støvsugerens navn ved kommandoer fra telefonen, når du har flere støvsugere.
+## 10.00 | 2026-12-28 | Støvsugerlisten og adskilte indstillinger
+- Ny knap "Opdatér listen over støvsugere" på hovedskærmen og i widget-redigeringen. Den fortæller, hvad der er tilføjet eller fjernet.
 - Appens ikon åbner altid hovedsiden og ikke widgettens indstillinger.
-## 73 | 2026-12-28 | Opdatér listen over støvsugere
-- Ny knap på hovedskærmen og i widget-redigeringen, der henter listen over støvsugere igen.
-- Knappen fortæller, hvad der er tilføjet eller fjernet.
-## 72 | 2026-12-24 | Næste tidsplan i status
-- Statuslinjen viser om tidsplanen er til eller fra og hvornår den kører næste gang.
-## 71 | 2026-12-23 | Fejllog-knap nederst
-- Fejlkortet på hovedskærmen er fjernet. Fejlloggen står som knap nederst og vises kun, når du trykker på den.
-## 70 | 2026-12-23 | Rettelse af nedbrud ved start
-- Appen lukkede med det samme på Android 16, fordi en tilladelse (netværksstatus) manglede. Det er rettet.
-## 69 | 2026-12-23 | Robust opstart
-- Hvert trin ved opstart er sikret for sig. Efter gentagne nedbrud starter appen i sikker tilstand.
-## 68 | 2026-12-23 | Genveje øverst
-- Genvejskort under status med rengøringslog og lås.
-## 67 | 2026-12-23 | Fejl vises i stedet for at lukke
-- Hovedskærmen viser en fejlbesked med knapperne "Del fejl" og "Prøv igen", hvis noget går galt.
-## 66 | 2026-12-23 | Tale læser ikke ikoner
-- Oplæsning springer ikoner over, så kortknappen ikke længere siger "Verdenskort".
-## 65 | 2026-12-23 | Fejllog for app-fejl
-- Egen fejllog, adskilt fra loggen over rengøring. Den kan deles, kopieres og ryddes.
-## 64 | 2026-12-23 | Lup deler ikke ord
-- Teksten i lup-visningen tilpasses den rigtige knapstørrelse, så ord ikke deles midt i.
-## 63 | 2026-12-22 | Lås skærmretning
-- Ny knap "Skærmretning": automatisk, stående eller liggende.
-## 62 | 2026-12-22 | Rettelse af byggefejl
-- Teknisk rettelse.
-## 61 | 2026-12-22 | Ikon og tekst på knapper
-- I widget-redigeringen kan du vælge: som skrevet, ikon og tekst, kun ikon eller kun tekst.
-## 60 | 2026-12-22 | Appens udseende tættere på manualen
-- Nyt tema "Manual (mørkeblå)" med de samme farver og knapper som i manualen.
-## 59 | 2026-12-22 | Status må ikke fylde for meget
-- Status og advarsel fylder højst en tredjedel af widgetten, så sideskift-pilene ikke presses væk.
-## 58 | 2026-12-22 | Redigering ligner widgetten
-- Knapperne i redigeringen viser samme farver og toning som på widgetten.
-## 57 | 2026-12-22 | Sikkerhed
-- Ingen automatisk sikkerhedskopi, ingen klartekst-trafik, og sikrere import af opsætning.
-## 56 | 2026-12-22 | Standardfarver automatisk
-- Knapperne får farve efter funktion (start grøn, pause orange, stop rød, hjem blå, find lyserød) indtil du vælger en anden.
-- Knapperne i redigeringen viser deres rigtige farve.
-## 55 | 2026-12-22 | Lås uden kode
-- Låsen har ingen pinkode eller adgangskode. Du bekræfter kun med ja eller nej.
-## 54 | 2026-12-22 | Lås opsætningen og vælg knapper på kortet
-- Ny knap til at låse og låse op for opsætningen.
-- Du vælger selv, hvilke knapper der vises på kortet.
-## 53 | 2026-12-22 | Statusstørrelse i widget-redigering
-- Størrelsen på statusfeltet kan ændres direkte i widget-redigeringen.
-## 52 | 2026-12-22 | Standardfarver efter funktion
-- Første udgave af standardfarver pr. knaptype.
-## 51 | 2026-12-22 | Nyt udseende som i manualen
-- Første udgave af det nye udseende.
-## 50 | 2026-12-22 | Rettelse af import
-- Import af opsætning rettet.
-## 49 | 2026-12-22 | Kort vises med det samme og kom-i-gang-liste
-- Det sidst hentede kort vises med det samme, mens det nye hentes.
-- Kom-i-gang-kort på hovedskærmen: log ind, læg widget på skærmen, slå notifikationer til.
-## 48 | 2026-12-22 | Gennemgang af koden
-- Plads til statuslinjen i widgetten.
-- Sikkerhedskopi indeholder ikke loggen.
-- Kortet opdaterer sig i én kæde i stedet for flere.
-- Ny knap "Jeg har tømt tanken".
-- Tryk på status åbner kortet.
-## 47 | 2026-12-22 | Log over rengøring og hændelser
-- Ny log, der viser start, pause, færdig, fejl og kommandoer fra telefonen.
-## 46 | 2026-12-22 | Rettelse af navnekonflikt
-- Teknisk rettelse.
-## 45 | 2026-12-22 | Kortets funktioner
-- No-go-zoner og vægge, punktrengøring og valg af kortlag.
-## 44 | 2026-12-22 | Rettelse af oversættelser
-- Oversættelseslisten rettet.
-## 43 | 2026-12-22 | Tidsplan i appen og statusfelt
-- Tidsplansskærm i appen.
-- Statusfelt med advarsler og valg af størrelse.
-## 42 | 2026-12-21 | Spørg før opsætning overskrives
-- Appen spørger, før en færdig opsætning erstatter den eksisterende.
-## 41 | 2026-12-21 | Lav installationsfil i appen
-- Appen kan selv lave en færdig installationsfil (APK) med din opsætning.
-## 40 | 2026-12-21 | Færdig opsætning i APK
-- En færdig opsætning kan bygges ind i installationsfilen.
-- Hjælp til at lægge widgetten på hjemmeskærmen.
-## 39 | 2026-12-21 | Eksport og import
-- Du kan gemme og gendanne opsætningen som fil.
-- Låst tilstand til telefoner, hvor andre ikke må ændre noget.
-## 38 | 2026-12-20 | Renere kort
-- Skjulte rum fjernes fra kortet, og du kan give rummene egne navne.
-## 37 | 2026-12-20 | Kort over hjemmet
-- Kort med rum, støvsugerens position og valg af rum.
-- Bedre notifikationer.
-## 36 | 2026-12-19 | Statuslinje og "Send hjem" i notifikation
-- Statuslinje på widgetten med tilstand og batteri.
-- Knappen "Send hjem" direkte i notifikationen.
-## 35 | 2026-12-18 | Robust sideskift
-- Sideskift og tale ved sideskift gjort mere stabile.
-- Fejllog tilføjet.
-## 34 | 2026-12-18 | Rettelse af versionsfil
-- Teknisk rettelse efter tilbagerulning.
-## 33 | 2026-12-18 | Tilbagerulning
-- Rettelse fra v31 taget tilbage. Koden er den samme som v30.
-## 32 | 2026-12-18 | Tilbage til v30
-- Gik tilbage til koden fra v30 med højere versionskode.
-## 31 | 2026-12-18 | Skærm blokerer ikke widget
-- Luk-knap, kortere ventetid og billedcache.
-## 30 | 2026-12-17 | Større pile og tale ved sideskift
-- Større pile, valg af størrelse på sideoverskrift og tale uafhængig af knaptekst.
-## 29 | 2026-12-17 | Tidsplan og overvågning
-- Tidsplan til/fra, notifikationer med overvågning, flere skins og oversættelser.
-## 28 | 2026-12-16 | Skins, flere robotter og sider
+## 9.01 | 2026-12-24 | Næste tidsplan i status
+- Statuslinjen viser, om tidsplanen er til eller fra, og hvornår den kører næste gang.
+## 9.00 | 2026-12-23 | Fejllog og robust opstart
+- Rettet: appen lukkede med det samme på Android 16, fordi tilladelsen til netværksstatus manglede.
+- Egen fejllog for app-fejl, adskilt fra loggen over rengøring. Knappen står nederst, og loggen vises kun, når du trykker.
+- Opstart sikret trin for trin. Går noget galt, vises en fejlbesked med "Del fejl" og "Prøv igen", og efter gentagne nedbrud starter appen i sikker tilstand.
+- Lup deler ikke længere ord midt i, og oplæsning springer ikoner over.
+- Genveje under status: rengøringslog og lås.
+## 8.00 | 2026-12-22 | Nyt udseende som i manualen
+- Nyt tema "Manual (mørkeblå)" med manualens farver og knapper.
+- Standardfarver efter funktion (start grøn, pause orange, stop rød, hjem blå, find lyserød) indtil du vælger en anden. Knapperne i redigeringen viser deres rigtige farve og toning.
+- Ikon og tekst på knapper: som skrevet, ikon og tekst, kun ikon eller kun tekst.
+- Lås og lås op for opsætningen uden kode (kun bekræftelse). Valg af, hvilke knapper der vises på kortet.
+- Statusstørrelse kan vælges i widget-redigeringen og fylder højst en tredjedel af widgetten.
+- Lås skærmretning: automatisk, stående eller liggende.
+- Sikkerhed: ingen automatisk sikkerhedskopi, ingen klartekst-trafik og sikrere import.
+## 7.00 | 2026-12-21 | Tidsplan, kort og log
+- Tidsplansskærm i appen og statusfelt med advarsler og valg af størrelse.
+- No-go-zoner, vægge, punktrengøring og valg af kortlag.
+- Log over rengøring og hændelser.
+- Kortet vises med det samme, mens det nye hentes. Kom-i-gang-liste på hovedskærmen.
+- Gennemgang af koden: plads til statuslinjen, sikkerhedskopi uden log, ny knap "Jeg har tømt tanken", tryk på status åbner kortet.
+## 6.00 | 2026-12-19 | Statuslinje, kort og installationsfil
+- Statuslinje på widgetten med tilstand og batteri, og knappen "Send hjem" direkte i notifikationen.
+- Kort over hjemmet med rum og støvsugerens position. Skjulte rum fjernes, og rum kan få egne navne.
+- Eksport og import af opsætningen, låst tilstand og færdig opsætning bygget ind i en installationsfil. Appen kan selv lave installationsfilen og spørger, før en eksisterende opsætning overskrives.
+## 5.00 | 2026-12-16 | Skins, flere støvsugere og overvågning
 - Skins, flere støvsugere pr. widget, sider og tonede knapper.
-## 27 | 2026-12-14 | Rettelse
-- Teknisk rettelse af et parameternavn.
-## 26 | 2026-12-14 | Konfiguration i kort og store notifikationer
-- Opsætningen vises i kort, notifikationer er større, og flere tekster er oversat.
-## 25 | 2026-12-14 | Nyt udseende
-- Farvetemaer, runde knapper, kort, opsætningsguide og hjælp.
-## 24 | 2026-12-13 | Flere sprog
-- Dansk, engelsk og tysk.
-## 23 | 2026-12-12 | Grupper og farver
+- Tidsplan til/fra og notifikationer med overvågning.
+- Større pile, valg af størrelse på sideoverskrift, tale uafhængig af knaptekst og tale ved sideskift.
+- Skærm blokerer ikke widgetten (luk-knap, kortere ventetid, billedcache). Sideskift og fejllog gjort mere robuste efter en tilbagerulning til en tidligere kode.
+## 4.00 | 2026-12-12 | Grupper, sprog og nyt udseende
 - Grupper af knapper, farver på baggrund og ramme, overskrift med størrelse og farve og egen tale.
-## 22 | 2026-12-05 | Ekstra farve
-- Farven orange tilføjet.
-## 21 | 2026-12-05 | Rumknapper
-- Støvsug, mop eller begge, "spørg først", sugestyrke og vandmængde, skifteknapper og mop efter støvsugning.
-## 20 | 2026-12-04 | Knaptekst skalerer selv
-- Teksten tilpasser sig, når widgetten ændrer størrelse, uden at ord deles.
-## 19 | 2026-12-04 | Rumnavne på én linje
-- Valgfri tekststørrelse og egne linjeskift.
-## 18 | 2026-12-04 | Aktuel rumliste
-- Henter den aktuelle rumliste fra kontoen: nye og omdøbte rum.
-## 17 | 2026-12-04 | Byggefejl kan ses
-- Teknisk: byggefejl vises, så de kan rettes hurtigt.
-## 16 | 2026-12-03 | Overskrifter og kopiér widget
-- Tekst uden delte ord, overskrift, kopiér widget, opdatér rum og åbn appen fra opsætningen.
-## 15 | 2026-12-03 | Rengør rum
-- Flere rum i én knap, enkel opsætning og simpel kommando til én gang.
-## 14 | 2026-12-03 | Bedre formulering ved lup
-- "Tryk igen for at aktivere, eller tryk på luk."
-## 13 | 2026-12-02 | Dynamisk widget-layout
-- Knaptekst brydes ikke midt i ord.
-## 12 | 2026-12-02 | Avancerede funktioner, lup og op til 48 knapper
-- Avancerede funktioner kan slås til og fra.
-- Talesvar og lup (forstørrelse af knap).
-- Op til 48 knapper i 1–4 kolonner.
-## 11 | 2026-12-01 | Stort mikrofonikon og egen tekst
-- Stort mikrofonikon, læsbart inputfelt og egen tekst på knapper.
-## 10 | 2026-12-01 | Talestyring på dansk
-- Mikrofonknap og talestyring på dansk.
-## 9 | 2026-11-30 | Stort resultatfelt
-- Svar fra støvsugeren vises i et stort felt i stedet for en lille besked.
-## 8 | 2026-11-30 | Rumrengøring og login
-- Rumrengøring 1–3 gange, nyt forsøg ved login, vibration på alle knapper og læsbar login-skærm.
-## 7 | 2026-11-30 | Nyt ikon og 10 knapper
-- Nyt ikon, 10 knapper, flere farver og funktioner og svar fra støvsugeren.
-## 6 | 2026-11-30 | Farve pr. knap
-- Hver knap kan have sin egen farve.
-## 5 | 2026-11-29 | Stop-knap
-- Stop-knap tilføjet.
-## 4 | 2026-11-29 | Fast signering
-- Opdateringer kan installeres oven på hinanden uden at afinstallere.
-## 3 | 2026-11-29 | Rutiner og flere støvsugere
-- Rutiner, flere støvsugere, flere widgets og bedre feedback.
-## 2 | 2026-11-28 | Roborock sky-version
-- Styring via Roborocks sky.
-## 1 | 2026-11-28 | Første version
-- Roborock-widget med store knapper.
+- Dansk, engelsk og tysk.
+- Farvetemaer, runde knapper, kort, opsætningsguide, hjælp og større notifikationer.
+## 3.00 | 2026-12-04 | Rumknapper og knaptekst
+- Aktuel rumliste hentes fra kontoen (nye og omdøbte rum).
+- Rumknapper: støvsug, mop eller begge, "spørg først", sugestyrke, vandmængde, skifteknapper og mop efter støvsugning.
+- Rumnavne på én linje, valgfri tekststørrelse, egne linjeskift og tekst der skalerer, når widgetten ændrer størrelse.
+## 2.00 | 2026-12-01 | Tale, lup og flere knapper
+- Talestyring på dansk med stor mikrofonknap og egen tekst på knapper.
+- Avancerede funktioner til/fra, talesvar, lup (forstørret knap med "tryk igen for at aktivere") og op til 48 knapper i 1–4 kolonner.
+- Rengør rum: flere rum i én knap. Tekst uden delte ord, overskrifter, kopiér widget, opdatér rum og åbn appen fra opsætningen.
+## 1.00 | 2026-11-28 | Første version
+- Roborock-widget med store knapper og styring via Roborocks sky.
+- Rutiner, flere støvsugere og flere widgets. Fast signering, så opdateringer kan installeres oven på hinanden.
+- Stop-knap, farve pr. knap, nyt ikon og 10 knapper, rumrengøring 1–3 gange, vibration på alle knapper og stort resultatfelt.
