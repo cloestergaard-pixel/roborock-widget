@@ -1,6 +1,11 @@
 # Versionshistorik. Nyeste øverst.
 # Versionsnummer: Hoved.Under-ddmmåå (fx 10.03-281226). Hoved stiger ved store nyheder, Under ved mindre rettelser. Datoen sættes af sig selv ved bygning.
 # Format: "## nummer | dato | overskrift", derefter en linje pr. punkt, der starter med "- ".
+## 11.01 | 2027-01-02 | Flere rum: stor oversigt med START nederst
+- Knappen "Flere rum" viser alle rum som så store knapper som muligt med et tydeligt ✔ ved valgte rum og en stor START-knap fast nederst.
+- Knappen følger den første rumknap på widgetten: samme farve og samme indstilling (støvsug, mop, begge, antal gange og om den skal spørge).
+- Talen opremser de valgte rum ("Stue, Køkken og Soveværelse") og siger, hvad der er valgt, hver gang du trykker.
+- Den gamle "Vælg flere rum"-liste og spørgsmålet ved opsætningen er fjernet.
 ## 11.00 | 2027-01-01 | Flere rum, 1 eller 2 gange, og en sikrere kortside
 - Ny knap "Vælg flere rum": store til/fra-knapper for hvert rum (✔ når valgt), derefter spørger appen 1 gang eller 2 gange. Den bruger støvsugerens egen sugestyrke og vandmængde. I opsætningen vælger du, om den skal spørge, eller altid køre 1 eller 2 gange.
 - Rumknapper kan nu spørge "1 gang eller 2 gange" hver gang, også ved flere rum. Valget er i opsætningen af rumknappen.

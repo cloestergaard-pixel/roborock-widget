@@ -30,10 +30,16 @@ object Phrases {
 
     private fun clean(s: String) = s.replace("×", " gange ").replace(Regex("\\s+"), " ").trim()
 
+    /** "Stue", "Stue og Køkken", "Stue, Køkken og Soveværelse" (på det valgte sprog). */
+    fun joinNames(names: List<String>): String {
+        val and = when (Lang.code) { "en" -> " and "; "de" -> " und "; else -> " og " }
+        return if (names.size <= 2) names.joinToString(and) else names.dropLast(1).joinToString(", ") + and + names.last()
+    }
+
     /** Sætning om rengøring af rum på det valgte sprog. */
     fun roomPhrase(names: List<String>, times: Int, mode: String?): String {
         val and = when (Lang.code) { "en" -> " and "; "de" -> " und "; else -> " og " }
-        val n = names.joinToString(and)
+        val n = joinNames(names)
         val t = when (Lang.code) {
             "en" -> if (times == 1) "once" else "$times times"
             "de" -> if (times == 1) "1 Mal" else "$times Mal"

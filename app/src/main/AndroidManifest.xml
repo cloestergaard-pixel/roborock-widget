@@ -49,6 +49,7 @@
         <activity android:name=".LogActivity" android:exported="false" />
         <activity android:name=".ErrorLogActivity" android:exported="false" />
         <activity android:name=".ChangelogActivity" android:exported="false" />
+        <activity android:name=".RoomPickActivity" android:exported="false" />
         <activity android:name=".ScheduleActivity" android:exported="false" />
         <activity android:name=".MapActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver android:name=".AlertActionReceiver" android:exported="false" />

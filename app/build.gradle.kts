@@ -4,8 +4,8 @@ plugins {
 }
 // Versionsnummer: Hoved.Under står i version.txt, datoen (ddmmåå) sættes ved bygning. Byggenummeret er kun internt (Android kræver et stigende tal).
 val baseVer: String = rootProject.file("version.txt").readText().trim()
-val appBuild: Int = (project.findProperty("appBuild") as String?)?.toIntOrNull() ?: 81
-val appDate: String = (project.findProperty("appDate") as String?) ?: "010127"
+val appBuild: Int = (project.findProperty("appBuild") as String?)?.toIntOrNull() ?: 82
+val appDate: String = (project.findProperty("appDate") as String?) ?: "020127"
 
 android {
     namespace = "dk.roborockwidget"

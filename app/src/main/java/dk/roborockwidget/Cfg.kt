@@ -210,7 +210,8 @@ object Cfg {
         val a = JSONArray()
         slots.forEach {
             a.put(JSONObject().put("l", it.label).put("k", it.kind).put("v", it.value)
-                .put("c", it.color).put("ce", it.color == 0).put("z", it.size).put("say", it.say).put("c2", it.color2))
+                .put("c", if (it.kind == "pickrooms") -1 else it.color).put("ce", it.kind != "pickrooms" && it.color == 0)
+                .put("z", it.size).put("say", it.say).put("c2", if (it.kind == "pickrooms") -1 else it.color2))
         }
         return a
     }
@@ -239,6 +240,18 @@ object Cfg {
         return ga
     }
 
+    /** Den første rumknap på en robot: "Vælg flere rum" følger dens indstillinger og farver. */
+    fun firstRoom(r: R): Slot? = r.groups.asSequence().flatMap { it.slots.asSequence() }.firstOrNull { it.kind == "room" }
+
+    private fun followFirstRoom(r: R): R {
+        val t = firstRoom(r) ?: return r
+        return R(r.duid, r.groups.map { g ->
+            if (g.slots.none { it.kind == "pickrooms" }) g
+            else G(g.title, g.showTitle, g.titleColor, g.titleSize, g.bg, g.frame, g.cols,
+                g.slots.map { s -> if (s.kind == "pickrooms") s.copyOf(color = t.color, color2 = t.color2) else s }, g.say)
+        })
+    }
+
     fun load(p: SharedPreferences, id: Int): W? {
         val t = p.getString("w_$id", null) ?: return null
         return try {
@@ -257,6 +270,8 @@ object Cfg {
                 robots.add(R(o.optString("duid", ""), groups))
             }
             if (robots.isEmpty()) robots.add(R("", listOf(G(slots = defaults().take(4)))))
+            val followed = robots.map { followFirstRoom(it) }
+            robots.clear(); robots.addAll(followed)
             W(
                 robots, o.optBoolean("mag", false),
                 o.optString("title", ""), o.optBoolean("showTitle", false), pc(o.optInt("tc", 6)), o.optInt("ts", 0),
