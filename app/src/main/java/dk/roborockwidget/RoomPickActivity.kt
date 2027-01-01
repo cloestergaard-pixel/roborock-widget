@@ -25,6 +25,7 @@ class RoomPickActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var footer: LinearLayout
     private var loaded = false
+    private var colMap: Map<Int, Int> = emptyMap()   // rum-id -> farve på rummets egen knap
 
     private fun say(t: String) { if (p.getBoolean("speak", true)) Alerts.speakQuick(this, t) }
 
@@ -43,6 +44,9 @@ class RoomPickActivity : Activity() {
         tmpl = intent.getStringExtra("spec")?.takeIf { it.isNotEmpty() }?.let { RoomSpec.parse(it) }
         color = Cfg.COLOR_VALUES[intent.getIntExtra("col", 6).coerceIn(0, Cfg.COLOR_VALUES.size - 1)]
 
+        colMap = (intent.getStringExtra("cols") ?: "").split(",").mapNotNull {
+            val a = it.split(":"); if (a.size == 2) (a[0].toIntOrNull() ?: return@mapNotNull null) to (a[1].toIntOrNull() ?: return@mapNotNull null) else null
+        }.toMap()
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 40, 24, 24) }
         Theme.applyBg(root)
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -64,7 +68,7 @@ class RoomPickActivity : Activity() {
 
         // Vis de sidst kendte rum med det samme, og hent dem friske bagefter
         val cached = readCache()
-        if (cached.isNotEmpty()) { rooms = cached; loaded = true }
+        if (cached.isNotEmpty()) { rooms = MultiRooms.filter(p, duid, cached); loaded = true }
         render()
         if (loaded) say(openText())
         Thread {
@@ -74,8 +78,8 @@ class RoomPickActivity : Activity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     val first = !loaded
-                    rooms = fresh; loaded = true
-                    chosen.retainAll(fresh.map { it.first }.toSet())
+                    rooms = MultiRooms.filter(p, duid, fresh); loaded = true
+                    chosen.retainAll(rooms.map { it.first }.toSet())
                     render()
                     if (first) say(openText())
                 }
@@ -89,6 +93,12 @@ class RoomPickActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        fun m(x: Int, y: Int) = (x + (y - x) * t).toInt()
+        return android.graphics.Color.rgb(m(android.graphics.Color.red(a), android.graphics.Color.red(b)),
+            m(android.graphics.Color.green(a), android.graphics.Color.green(b)), m(android.graphics.Color.blue(a), android.graphics.Color.blue(b)))
     }
 
     private fun openText() = Lang.tr("Vælg rum. Tryk på de rum, der skal rengøres, og tryk så på start.")
@@ -119,7 +129,9 @@ class RoomPickActivity : Activity() {
         val h = (avail / n - 16).coerceIn(150, 400)
         for ((id, name) in rooms) {
             val on = id in chosen
-            list.addView(Ui.button(this, (if (on) "✔  " else "☐  ") + name, if (on) color else Theme.neutral, h, 44).apply {
+            val own = colMap[id]?.let { Cfg.COLOR_VALUES[it.coerceIn(0, Cfg.COLOR_VALUES.size - 1)] } ?: color
+            val dim = blend(own, 0xFF202020.toInt(), 0.62f)
+            list.addView(Ui.button(this, (if (on) "✔  " else "☐  ") + name, if (on) own else dim, h, 44).apply {
                 contentDescription = name + (if (on) ", valgt" else ", ikke valgt")
                 setTypeface(typeface, Typeface.BOLD)
                 setOnClickListener {

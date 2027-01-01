@@ -1,6 +1,7 @@
 package dk.roborockwidget
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -217,6 +218,12 @@ class MainActivity : Activity() {
         lg.addView(btn("📋 SE LOGGEN OVER RENGØRING", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) })
         root.addView(lg)
 
+        root.addView(Ui.section(this, "Flere rum"))
+        val fr = Ui.card(this)
+        fr.addView(Ui.sub(this, "Som udgangspunkt kan alle rum med navn vælges. Her kan du vælge færre eller flere."))
+        fr.addView(btn("🧹 HVILKE RUM KAN VÆLGES", Theme.neutral) { multiRoomsDialog() })
+        root.addView(fr)
+
         root.addView(Ui.section(this, "Kortet"))
         val mc = Ui.card(this)
         mc.addView(Ui.sub(this, "Her ændrer du kortsiden. Selve kortsiden har ingen indstillinger, så man ikke ændrer noget ved en fejl."))
@@ -282,6 +289,40 @@ class MainActivity : Activity() {
                 .setPositiveButton(Lang.tr("JA, LÅS OP")) { _, _ -> p.edit().putBoolean("locked", false).apply(); build() }
                 .setNegativeButton(Lang.tr("ANNULLER"), null).show()
         })
+    }
+
+    private fun multiRoomsDialog() {
+        val devs = Rr.devices(p)
+        if (devs.isEmpty()) { note = Lang.tr("Log ind først"); build(); return }
+        fun go(duid: String) {
+            Toast.makeText(this, Lang.tr("Henter rum..."), Toast.LENGTH_SHORT).show()
+            Thread {
+                var rooms: List<Pair<Int, String>> = try {
+                    val a = org.json.JSONArray(p.getString("roomlist_$duid", "[]"))
+                    (0 until a.length()).map { val o = a.getJSONArray(it); Pair(o.getInt(0), o.getString(1)) }
+                } catch (_: Throwable) { emptyList() }
+                try {
+                    val fresh = Rr.rooms(p, duid)
+                    if (fresh.isNotEmpty()) {
+                        rooms = fresh
+                        val arr = org.json.JSONArray(); fresh.forEach { arr.put(org.json.JSONArray().put(it.first).put(it.second)) }
+                        p.edit().putString("roomlist_$duid", arr.toString()).apply()
+                    }
+                } catch (_: Throwable) {}
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (rooms.isEmpty()) { note = Lang.tr("Kunne ikke hente rum. Støvsugeren skal være online og have et gemt kort."); build(); return@runOnUiThread }
+                    val sorted = rooms.sortedBy { if (MultiRooms.isNamed(it.second)) 0 else 1 }
+                    val items = sorted.map { if (MultiRooms.isNamed(it.second)) it.second else it.second + " (" + Lang.tr("uden navn") + ")" }.toTypedArray()
+                    val checked = BooleanArray(sorted.size) { MultiRooms.allowed(p, duid, sorted[it].first, sorted[it].second) }
+                    AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Sæt hak ved de rum, der kan vælges under Flere rum"))
+                        .setMultiChoiceItems(items, checked) { _, i, c -> checked[i] = c }
+                        .setPositiveButton("OK") { _, _ -> MultiRooms.save(p, duid, sorted, checked.toList()); note = Lang.tr("Gemt"); build() }
+                        .setNegativeButton(Lang.tr("ANNULLER"), null).show()
+                }
+            }.start()
+        }
+        if (devs.size == 1) go(devs[0].duid) else Ui.pick(this, "Vælg støvsuger", devs.map { it.name }) { go(devs[it].duid) }
     }
 
     private fun refreshDevices() {

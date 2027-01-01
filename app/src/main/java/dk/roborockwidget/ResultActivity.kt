@@ -235,7 +235,7 @@ class ResultActivity : Activity() {
         if (slot.kind == "pickrooms") {
             val t = curRobot?.let { Cfg.firstRoom(it) }
             startActivity(Intent(this, RoomPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("duid", duid).putExtra("spec", t?.value ?: "").putExtra("col", t?.col ?: 6))
+                .putExtra("duid", duid).putExtra("spec", t?.value ?: "").putExtra("col", t?.col ?: 6).putExtra("cols", roomColors()))
             finish()
             return
         }
@@ -270,6 +270,15 @@ class ResultActivity : Activity() {
     }
 
     // ---------- rumknapper ----------
+    /** Farven på hver rumknap med ét rum: "id:farve,id:farve". */
+    private fun roomColors(): String {
+        val out = ArrayList<String>()
+        curRobot?.groups?.forEach { g -> g.slots.forEach { s ->
+            if (s.kind == "room") RoomSpec.parse(s.value)?.let { sp -> if (sp.ids.size == 1) out.add("${sp.ids[0]}:${s.col}") }
+        } }
+        return out.joinToString(",")
+    }
+
     private fun handleRoom(slot: Cfg.Slot, duid: String) {
         val sp = RoomSpec.parse(slot.value)
         if (sp == null) { showResult(slot.label, "Fejl: ugyldig rumknap. Vælg rummet igen i widgettens indstillinger.", true); return }

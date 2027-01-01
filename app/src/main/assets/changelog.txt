@@ -1,6 +1,9 @@
 # Versionshistorik. Nyeste øverst.
 # Versionsnummer: Hoved.Under-ddmmåå (fx 10.03-281226). Hoved stiger ved store nyheder, Under ved mindre rettelser. Datoen sættes af sig selv ved bygning.
 # Format: "## nummer | dato | overskrift", derefter en linje pr. punkt, der starter med "- ".
+## 11.02 | 2027-01-02 | Flere rum: farver og valg af rum
+- I rumoversigten har hvert rum samme farve som dets egen rumknap på widgetten. Valgte rum har fuld farve og ✔, rum der ikke er valgt er dæmpede med ☐. Rum uden egen knap får farven fra den første rumknap.
+- Alle rum med navn kan vælges som standard. Under "Flere rum" på hovedskærmen kan du selv sætte hak ved, hvilke rum der kan vælges, også rum uden navn.
 ## 11.01 | 2027-01-02 | Flere rum: stor oversigt med START nederst
 - Knappen "Flere rum" viser alle rum som så store knapper som muligt med et tydeligt ✔ ved valgte rum og en stor START-knap fast nederst.
 - Knappen følger den første rumknap på widgetten: samme farve og samme indstilling (støvsug, mop, begge, antal gange og om den skal spørge).
