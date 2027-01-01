@@ -1,6 +1,13 @@
 # Versionshistorik. Nyeste øverst.
 # Versionsnummer: Hoved.Under-ddmmåå (fx 10.03-281226). Hoved stiger ved store nyheder, Under ved mindre rettelser. Datoen sættes af sig selv ved bygning.
 # Format: "## nummer | dato | overskrift", derefter en linje pr. punkt, der starter med "- ".
+## 11.00 | 2027-01-01 | Flere rum, 1 eller 2 gange, og en sikrere kortside
+- Ny knap "Vælg flere rum": store til/fra-knapper for hvert rum (✔ når valgt), derefter spørger appen 1 gang eller 2 gange. Den bruger støvsugerens egen sugestyrke og vandmængde. I opsætningen vælger du, om den skal spørge, eller altid køre 1 eller 2 gange.
+- Rumknapper kan nu spørge "1 gang eller 2 gange" hver gang, også ved flere rum. Valget er i opsætningen af rumknappen.
+- Kortsiden: knappen "Mere" er fjernet, så man ikke ændrer noget ved en fejl. Indstillingerne ligger nu på hovedskærmen under "Kortet" (rum, lag, knapper, størrelse på punkt).
+- Kortsiden: "Rengør valgte rum" spørger 1 eller 2 gange. Det kan slås fra på hovedskærmen.
+- Kortsiden: lup på knapperne (separat til/fra-valg på hovedskærmen). Zoom og Luk har ikke lup.
+- Kortsiden lukker ikke længere appen ved sene svar fra støvsugeren. Fejl bliver skrevet i fejlloggen.
 ## 10.03 | 2026-12-28 | Nyt versionsnummer
 - Versionen skrives nu som Hoved.Under-dato, fx 10.03-281226.
 - Versionsnummeret står nederst på hovedskærmen og i nyhedslisten.

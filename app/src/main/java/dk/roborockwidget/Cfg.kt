@@ -124,7 +124,7 @@ object Cfg {
      * rum = lilla, kort = cyan, tale = hvid, rutiner = lime, vand og tømning = cyan, sugekraft = gul.
      */
     fun defaultColor(kind: String, value: String): Int = when (kind) {
-        "room" -> 6
+        "room", "pickrooms" -> 6
         "map" -> 1
         "voice" -> 4
         "scene" -> 9
@@ -144,7 +144,7 @@ object Cfg {
 
     /** Ikon til en knap efter funktion. */
     fun iconFor(s: Slot): String = when (s.kind) {
-        "room" -> "🧹"
+        "room", "pickrooms" -> "🧹"
         "map" -> "🗺"
         "voice" -> "🎤"
         "scene" -> "✨"

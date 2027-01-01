@@ -482,6 +482,11 @@ class WidgetConfigActivity : Activity() {
         add("Rengør rum (vælg ét eller flere rum og antal gange)") {
             RoomSetup.run(this, p, devs[devIdx]) { slot -> setSlot(gi, i, slot) }
         }
+        add("🧹 Vælg flere rum (du vælger rum, når du trykker)") {
+            Ui.pick(this, "Skal appen spørge, om det skal køre 1 eller 2 gange, hver gang du trykker?", listOf("Ja, spørg mig hver gang (1 eller 2 gange)", "Nej, kør altid 1 gang", "Nej, kør altid 2 gange")) { q ->
+                setSlot(gi, i, Cfg.Slot("🧹\nVælg flere rum", "pickrooms", if (q == 0) "ask" else q.toString()))
+            }
+        }
         add("🗺 Kort (se støvsugeren og vælg rum)") { setSlot(gi, i, Cfg.Slot("🗺\nKort", "map", "")) }
         if (adv) {
             add("🎤 Mikrofon: talestyring (sig en kommando)") { setSlot(gi, i, Cfg.Slot("🎤", "voice", "")) }

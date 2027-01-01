@@ -35,9 +35,27 @@ class MapActivity : Activity() {
 
     private val ACTIVE = setOf(5, 11, 16, 17, 18, 22, 23, 26)
 
+    private var settingsMode = false
+
+    /** Kør på skærmtråden, men kun hvis skærmen stadig findes, og fang fejl, så appen aldrig lukker. */
+    private fun ui(f: () -> Unit) = runOnUiThread {
+        if (isFinishing || isDestroyed) return@runOnUiThread
+        try { f() } catch (t: Throwable) { CrashLog.save(this, t) }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        try { create() } catch (t: Throwable) {
+            CrashLog.save(this, t)
+            Toast.makeText(this, Lang.tr("Kortet kunne ikke åbnes. Se fejlloggen."), Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    private fun create() {
         p = getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        settingsMode = intent.getBooleanExtra("settings", false)
+        if (settingsMode && Backup.locked(p)) { finish(); return }
         duid = intent.getStringExtra("duid") ?: Rr.devices(p).firstOrNull()?.duid ?: run { finish(); return }
         names = loadNames()
 
@@ -60,23 +78,60 @@ class MapActivity : Activity() {
             v.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 6; rightMargin = 6 }) }
         }
         fun btn(t: String, c: Int, f: () -> Unit) = Ui.button(this, t, c, 120, 24).apply { setOnClickListener { Fb.tap(this@MapActivity); f() } }
+        /** Knap med lup: hvis lup er slået til for kortet, forstørres knappen først. */
+        fun lbtn(t: String, c: Int, f: () -> Unit) = btn(t, c) { lup(t, c, f) }
 
         val off = offButtons()
         fun rowIf(vararg e: Pair<String, View>) {
             val v = e.filter { it.first == "" || it.first !in off }.map { it.second }
             if (v.isNotEmpty()) root.addView(row(*v.toTypedArray()))
         }
-        spotBtn = btn("📍 PUNKT", Ui.YELLOW) { toggleSpot() }
-        rowIf("zoom" to btn("＋", Theme.neutral) { mv.zoomBy(1.6f) }, "zoom" to btn("－", Theme.neutral) { mv.zoomBy(1f / 1.6f) },
-            "refresh" to btn("↻ OPDATER", Theme.neutral) { load() })
-        rowIf("clean" to btn("▶ RENGØR VALGTE RUM", Ui.GREEN) { cleanSelected() })
-        rowIf("pause" to btn("⏸ PAUSE", Ui.ORANGE) { quick("app_pause", "Pause") },
-            "home" to btn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") })
-        rowIf("spot" to spotBtn, "" to btn("⚙ MERE", Theme.neutral) { moreMenu() }, "" to btn("✖ LUK", Ui.RED) { finish() })
+        spotBtn = lbtn("📍 PUNKT", Ui.YELLOW) { toggleSpot() }
+        if (settingsMode) {
+            status.text = Lang.tr("Kortindstillinger")
+            root.addView(row(btn("⚙ VALG", Ui.GREEN) { moreMenu() }, btn("✖ LUK", Ui.RED) { finish() }))
+        } else {
+            rowIf("zoom" to btn("＋", Theme.neutral) { mv.zoomBy(1.6f) }, "zoom" to btn("－", Theme.neutral) { mv.zoomBy(1f / 1.6f) },
+                "refresh" to lbtn("↻ OPDATER", Theme.neutral) { load() })
+            rowIf("clean" to lbtn("▶ RENGØR VALGTE RUM", Ui.GREEN) { cleanSelected() })
+            rowIf("pause" to lbtn("⏸ PAUSE", Ui.ORANGE) { quick("app_pause", "Pause") },
+                "home" to lbtn("🏠 HJEM", Ui.YELLOW) { quick("app_charge", "Sender hjem") })
+            rowIf("spot" to spotBtn, "" to btn("✖ LUK", Ui.RED) { finish() })
+        }
         setContentView(root)
     }
 
-    override fun onResume() { super.onResume(); alive = true; load() }
+    override fun onResume() { super.onResume(); alive = true; try { load() } catch (t: Throwable) { CrashLog.save(this, t) } }
+    override fun onDestroy() { alive = false; h.removeCallbacksAndMessages(null); super.onDestroy() }
+
+    /** Lup til kortets knapper (eget valg i indstillinger): forstør knappen, og tryk igen for at aktivere. */
+    private fun lup(label: String, color: Int, act: () -> Unit) {
+        if (!p.getBoolean("maplup", false) || isFinishing) { act(); return }
+        val dlg = android.app.Dialog(this, Theme.dialog)
+        val hh = (resources.displayMetrics.heightPixels * 0.38).toInt()
+        val shownAt = System.currentTimeMillis()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(30, 40, 30, 30); setBackgroundColor(Theme.bg)
+            addView(TextView(this@MapActivity).apply {
+                text = Lang.tr("Tryk igen for at aktivere, eller tryk på luk")
+                textSize = 26f; setTextColor(Ui.YELLOW); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 0, 0, 24)
+            })
+            addView(Ui.button(this@MapActivity, label, color, hh, 120).apply {
+                setOnClickListener {
+                    if (System.currentTimeMillis() - shownAt < 700) return@setOnClickListener
+                    Fb.tap(this@MapActivity, 300, true)
+                    dlg.dismiss()
+                    try { act() } catch (t: Throwable) { CrashLog.save(this@MapActivity, t) }
+                }
+            })
+            addView(Ui.button(this@MapActivity, "✖ LUK UDEN AT AKTIVERE", Theme.neutral, 200).apply {
+                setOnClickListener { Fb.tap(this@MapActivity); dlg.dismiss() }
+            })
+        }
+        dlg.setContentView(ScrollView(this).apply { addView(box) })
+        dlg.show()
+        say(label + ". " + Lang.tr("Tryk igen for at aktivere, eller tryk på luk"))
+    }
     override fun onPause() { super.onPause(); alive = false; h.removeCallbacksAndMessages(null) }
 
     private fun loadNames(): Map<Int, String> = try {
@@ -118,6 +173,7 @@ class MapActivity : Activity() {
             } catch (_: Throwable) {}
         }
         Thread {
+          try {
             var st: Rr.St? = null
             var map: RrMap? = null
             var err: String? = null
@@ -130,10 +186,10 @@ class MapActivity : Activity() {
                 val raw = Rr.lastRaw
                 if (map != null && raw != null) java.io.File(filesDir, "mapcache_$duid.bin").writeBytes(raw)
             } catch (_: Throwable) {}
-            runOnUiThread {
+            ui {
                 busy = false
                 h.removeCallbacksAndMessages(null)
-                if (!alive) return@runOnUiThread
+                if (!alive) return@ui
                 if (map != null) lastMap = map
                 val m = lastMap
                 val stuck = st != null && (st.error in ErrorCodes.STUCK)
@@ -143,6 +199,7 @@ class MapActivity : Activity() {
                 updateInfo()
                 if (st != null && st.state in ACTIVE) h.postDelayed({ if (alive) load() }, 15000)
             }
+          } catch (t: Throwable) { CrashLog.save(this, t); busy = false }
         }.start()
     }
 
@@ -183,8 +240,8 @@ class MapActivity : Activity() {
     private fun quick(cmd: String, label: String) {
         say(label)
         Thread {
-            val r = try { Rr.command(p, duid, cmd) } catch (e: Exception) { e.message ?: "Fejl" }
-            runOnUiThread { Toast.makeText(this, Lang.tr(label) + ": " + Lang.tr(r), Toast.LENGTH_LONG).show(); h.postDelayed({ if (alive) load() }, 3000) }
+            val r = try { Rr.command(p, duid, cmd) } catch (e: Throwable) { e.message ?: "Fejl" }
+            ui { Toast.makeText(this, Lang.tr(label) + ": " + Lang.tr(r), Toast.LENGTH_LONG).show(); h.postDelayed({ if (alive) load() }, 3000) }
         }.start()
     }
 
@@ -192,17 +249,27 @@ class MapActivity : Activity() {
         val ids = mv.selected.sorted()
         if (ids.isEmpty()) { say("Vælg først et rum"); Toast.makeText(this, Lang.tr("Vælg først et rum"), Toast.LENGTH_LONG).show(); return }
         val nm = ids.joinToString(" og ") { names[it] ?: (Lang.tr("Rum") + " $it") }
-        say("Støvsug $nm?")
-        AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Støvsug") + " " + nm + "?")
-            .setPositiveButton(Lang.tr("JA, START")) { _, _ ->
-                say("Starter")
-                Thread {
-                    val r = try { Rr.cleanRooms(p, duid, ids, 1, 0, 0) } catch (e: Exception) { e.message ?: "Fejl" }
+        fun start(times: Int) {
+            say("Starter")
+            Thread {
+                try {
+                    val r = try { Rr.cleanRooms(p, duid, ids, times, 0, 0) } catch (e: Exception) { e.message ?: "Fejl" }
                     Monitor.boost(this)
-                    runOnUiThread { Toast.makeText(this, Lang.tr(r), Toast.LENGTH_LONG).show(); h.postDelayed({ if (alive) load() }, 4000) }
-                }.start()
-            }
-            .setNegativeButton(Lang.tr("NEJ"), null).show()
+                    ui { Toast.makeText(this, Lang.tr(r), Toast.LENGTH_LONG).show(); h.postDelayed({ if (alive) load() }, 4000) }
+                } catch (t: Throwable) { CrashLog.save(this, t) }
+            }.start()
+        }
+        if (p.getBoolean("maptimes", true)) {
+            say("Hvor mange gange skal den køre i $nm?")
+            AlertDialog.Builder(this, Theme.dialog).setTitle(nm + ": " + Lang.tr("Hvor mange gange?"))
+                .setItems(arrayOf(Lang.tr("1 GANG"), Lang.tr("2 GANGE"), Lang.tr("ANNULLER"))) { _, w -> if (w == 0) start(1) else if (w == 1) start(2) }
+                .show()
+        } else {
+            say("Støvsug $nm?")
+            AlertDialog.Builder(this, Theme.dialog).setTitle(Lang.tr("Støvsug") + " " + nm + "?")
+                .setPositiveButton(Lang.tr("JA, START")) { _, _ -> start(1) }
+                .setNegativeButton(Lang.tr("NEJ"), null).show()
+        }
     }
 
     private fun toggleSpot() {
@@ -227,7 +294,7 @@ class MapActivity : Activity() {
                 Thread {
                     val ok = try { Rr.spotClean(p, duid, x1, y1, x2, y2) } catch (e: Exception) { false }
                     Monitor.boost(this)
-                    runOnUiThread {
+                    ui {
                         Toast.makeText(this, Lang.tr(if (ok) "Punktrengøring startet" else "Støvsugeren svarede ikke. Prøv igen."), Toast.LENGTH_LONG).show()
                         mv.spot = null; mv.spotMode = false; spotBtn.text = Lang.tr("📍 PUNKT"); mv.invalidate()
                         h.postDelayed({ if (alive) load() }, 4000)
@@ -258,16 +325,14 @@ class MapActivity : Activity() {
     }
 
     private fun moreMenu() {
-        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "📅 TIDSPLAN", "📋 SE LOGGEN OVER RENGØRING", "KNAPPER PÅ KORTET")
-        Ui.pick(this, "Flere valg", items) { w ->
+        val items = listOf("NAVNGIV RUM", "SKJUL RUM", "VIS PÅ KORTET", "STØRRELSE PÅ PUNKT", "KNAPPER PÅ KORTET")
+        Ui.pick(this, "Kortindstillinger", items) { w ->
             when (w) {
                 0 -> nameDialog()
                 1 -> hideDialog()
                 2 -> layersDialog()
                 3 -> Ui.pick(this, "Størrelse på punkt", SPOT_SIZES) { s -> p.edit().putInt("spotsz", s).apply(); mv.spotSideM = SPOT_M[s]; mv.invalidate() }
-                4 -> startActivity(android.content.Intent(this, ScheduleActivity::class.java).putExtra("duid", duid))
-                5 -> startActivity(android.content.Intent(this, LogActivity::class.java))
-                6 -> buttonsDialog()
+                4 -> buttonsDialog()
             }
         }
     }

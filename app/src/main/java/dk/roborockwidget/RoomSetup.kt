@@ -21,28 +21,31 @@ object RoomSetup {
                 }
                 val named = rooms.count { !it.second.startsWith("Rum ") }
                 Ui.pickMulti(act, "Vælg rum på ${dev.name} (${rooms.size} rum, $named med navn)", rooms.map { it.second }) { sel ->
-                    Ui.pick(act, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t ->
-                        val times = t + 1
-                        Ui.pick(act, "Skal appen spørge, hver gang du trykker?", listOf("Nej, brug det jeg vælger nu", "Ja, spørg mig først")) { a ->
+                    fun next(times: Int, askTimes: Boolean) {
+                        Ui.pick(act, "Skal appen spørge om støvsug, mop eller begge, hver gang du trykker?", listOf("Nej, brug det jeg vælger nu", "Ja, spørg mig først")) { a ->
                             val ask = a == 1
                             val ids = sel.map { rooms[it].first }
                             val names = sel.map { rooms[it].second }
-                            if (ask) settings(act, ids, names, times, true, "vac", onDone)
+                            if (ask) settings(act, ids, names, times, true, "vac", askTimes, onDone)
                             else Ui.pick(act, "Hvad skal ske i rummet?", listOf("Støvsug", "Mop", "Begge samtidig", "Begge efter hinanden (støvsug først)")) { m ->
-                                settings(act, ids, names, times, false, listOf("vac", "mop", "both", "seq")[m], onDone)
+                                settings(act, ids, names, times, false, listOf("vac", "mop", "both", "seq")[m], askTimes, onDone)
                             }
                         }
+                    }
+                    Ui.pick(act, "Skal appen spørge, om rummet skal køre 1 eller 2 gange, hver gang du trykker?", listOf("Nej, jeg vælger antal gange nu", "Ja, spørg mig hver gang (1 eller 2 gange)")) { q ->
+                        if (q == 1) next(1, true)
+                        else Ui.pick(act, "Antal gange", listOf("1 gang", "2 gange", "3 gange")) { t -> next(t + 1, false) }
                     }
                 }
             }
         }.start()
     }
 
-    private fun settings(act: Activity, ids: List<Int>, names: List<String>, times: Int, ask: Boolean, mode: String, onDone: (Cfg.Slot) -> Unit) {
+    private fun settings(act: Activity, ids: List<Int>, names: List<String>, times: Int, ask: Boolean, mode: String, askTimes: Boolean, onDone: (Cfg.Slot) -> Unit) {
         val needFan = ask || mode != "mop"
         val needWater = ask || mode != "vac"
         fun finish(fan: Int, water: Int) {
-            val spec = RoomSpec.S(ids, names, times, mode, ask, fan, water)
+            val spec = RoomSpec.S(ids, names, times, mode, ask, fan, water, askTimes)
             onDone(Cfg.Slot(RoomSpec.label(spec), "room", RoomSpec.encode(spec)))
         }
         fun waterStep(fan: Int) {

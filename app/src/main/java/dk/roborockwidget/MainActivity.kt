@@ -217,6 +217,16 @@ class MainActivity : Activity() {
         lg.addView(btn("📋 SE LOGGEN OVER RENGØRING", Ui.YELLOW) { startActivity(Intent(this, LogActivity::class.java)) })
         root.addView(lg)
 
+        root.addView(Ui.section(this, "Kortet"))
+        val mc = Ui.card(this)
+        mc.addView(Ui.sub(this, "Her ændrer du kortsiden. Selve kortsiden har ingen indstillinger, så man ikke ændrer noget ved en fejl."))
+        mc.addView(onOff("LUP PÅ KORTETS KNAPPER", "maplup", false))
+        mc.addView(onOff("SPØRG 1 ELLER 2 GANGE, NÅR RUM VÆLGES PÅ KORTET", "maptimes", true))
+        mc.addView(btn("⚙ KORTINDSTILLINGER (RUM, LAG, KNAPPER)", Ui.PURPLE.takeIf { Theme.isManual } ?: Theme.neutral) {
+            startActivity(Intent(this, MapActivity::class.java).putExtra("duid", Rr.devices(p).firstOrNull()?.duid ?: "").putExtra("settings", true))
+        })
+        root.addView(mc)
+
         root.addView(Ui.section(this, "Avanceret"))
         val adv = Ui.card(this)
         adv.addView(onOff("AVANCEREDE FUNKTIONER", "adv", false))

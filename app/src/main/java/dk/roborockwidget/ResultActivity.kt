@@ -230,6 +230,7 @@ class ResultActivity : Activity() {
             return
         }
         if (slot.kind == "room") { handleRoom(slot, duid); return }
+        if (slot.kind == "pickrooms") { pickRoomsPanel(slot, duid); return }
         state = St.SENDING
         frame.setStroke(10, Ui.YELLOW)
         title.text = Lang.tr(slot.label)
@@ -264,10 +265,92 @@ class ResultActivity : Activity() {
     private fun handleRoom(slot: Cfg.Slot, duid: String) {
         val sp = RoomSpec.parse(slot.value)
         if (sp == null) { showResult(slot.label, "Fejl: ugyldig rumknap. Vælg rummet igen i widgettens indstillinger.", true); return }
-        if (sp.ask) askPanel(slot, sp, duid) else runRoom(slot, sp, sp.mode, duid)
+        if (sp.askTimes) timesPanel(sp.names) { t ->
+            val s2 = RoomSpec.withTimes(sp, t)
+            if (s2.ask) askPanel(slot, s2, duid) else runRoom(slot, s2, s2.mode, duid)
+        } else if (sp.ask) askPanel(slot, sp, duid) else runRoom(slot, sp, sp.mode, duid)
     }
 
     private fun roomTitle(sp: RoomSpec.S) = sp.names.joinToString(", ") + " ×" + sp.times
+
+    /** Store knapper: 1 gang eller 2 gange. */
+    private fun timesPanel(names: List<String>, onPick: (Int) -> Unit) {
+        state = St.ASK
+        buttons.removeAllViews()
+        msg.visibility = android.view.View.VISIBLE
+        frame.setStroke(10, Ui.YELLOW)
+        title.text = names.joinToString(", ")
+        msg.text = Lang.tr("Hvor mange gange?")
+        val t = Lang.tr("Hvor mange gange skal den køre? Én gang eller to gange.")
+        announce(t); say(t, true)
+        fun b(text: String, color: Int, click: () -> Unit) = buttons.addView(Ui.button(this, text, color, 200).apply {
+            setOnClickListener { Fb.tap(this@ResultActivity); click() }
+        })
+        b("1 GANG", Ui.GREEN) { onPick(1) }
+        b("2 GANGE", 0xFF448AFF.toInt()) { onPick(2) }
+        b("✖ ANNULLER", Theme.neutral) { finish() }
+    }
+
+    /** VÆLG FLERE RUM: store til/fra-knapper for hvert rum, så 1 eller 2 gange. */
+    private fun pickRoomsPanel(slot: Cfg.Slot, duid: String) {
+        state = St.SENDING
+        buttons.removeAllViews()
+        msg.visibility = android.view.View.VISIBLE
+        frame.setStroke(10, Ui.YELLOW)
+        title.text = Lang.tr("Vælg flere rum")
+        msg.text = Lang.tr("Henter rum...")
+        val my = ++gen
+        Thread {
+            val rooms = try { Rr.rooms(p, duid) } catch (_: Throwable) { null }
+            runOnUiThread {
+                if (my != gen || isFinishing) return@runOnUiThread
+                if (rooms == null || rooms.isEmpty()) {
+                    showResult("Vælg flere rum", "Fejl: kunne ikke hente rum. Støvsugeren skal være online og have et gemt kort.", true)
+                    return@runOnUiThread
+                }
+                showRoomChoice(slot, duid, rooms, HashSet())
+            }
+        }.start()
+    }
+
+    private fun showRoomChoice(slot: Cfg.Slot, duid: String, rooms: List<Pair<Int, String>>, chosen: MutableSet<Int>) {
+        state = St.ASK
+        buttons.removeAllViews()
+        msg.visibility = android.view.View.VISIBLE
+        msg.text = Lang.tr("Tryk på de rum, der skal rengøres")
+        title.text = Lang.tr("Vælg flere rum")
+        val t = Lang.tr("Tryk på de rum, der skal rengøres. Tryk derefter på gå videre.")
+        announce(t); if (chosen.isEmpty()) say(t, true)
+        for ((id, name) in rooms) {
+            val on = id in chosen
+            buttons.addView(Ui.button(this, (if (on) "✔ " else "☐ ") + name, if (on) Ui.GREEN else Theme.neutral, 150).apply {
+                contentDescription = name + (if (on) ", valgt" else ", ikke valgt")
+                setOnClickListener {
+                    Fb.tap(this@ResultActivity)
+                    if (id in chosen) chosen.remove(id) else chosen.add(id)
+                    showRoomChoice(slot, duid, rooms, chosen)
+                }
+            })
+        }
+        val n = chosen.size
+        buttons.addView(Ui.button(this, if (n == 0) "GÅ VIDERE (vælg mindst ét rum)" else "GÅ VIDERE ($n valgt)", if (n == 0) Theme.neutral else Ui.YELLOW, 190).apply {
+            setOnClickListener {
+                Fb.tap(this@ResultActivity)
+                if (chosen.isEmpty()) { say("Vælg mindst ét rum", true); return@setOnClickListener }
+                val sel = rooms.filter { it.first in chosen }
+                val names = sel.map { it.second }
+                fun go(times: Int) {
+                    val sp = RoomSpec.S(sel.map { it.first }, names, times, "keep", false, 0, 0)
+                    runRoom(slot, sp, "keep", duid)
+                }
+                val fixed = slot.value.toIntOrNull()
+                if (fixed != null) go(fixed.coerceIn(1, 3)) else timesPanel(names) { go(it) }
+            }
+        })
+        buttons.addView(Ui.button(this, "✖ ANNULLER", Theme.neutral, 170).apply {
+            setOnClickListener { Fb.tap(this@ResultActivity); finish() }
+        })
+    }
 
     private fun askPanel(slot: Cfg.Slot, sp: RoomSpec.S, duid: String) {
         state = St.ASK
@@ -326,6 +409,7 @@ class ResultActivity : Activity() {
         Thread {
             val res = try {
                 when (mode) {
+                    "keep" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, 0, 0)
                     "vac" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, sp.fan, 200)
                     "mop" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, 105, if (sp.water > 0) sp.water else 202)
                     "both" -> Rr.cleanRooms(p, duid, sp.ids, sp.times, sp.fan, if (sp.water > 0) sp.water else 202)
